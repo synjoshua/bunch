@@ -178,7 +178,7 @@ export default function LivePage() {
           <div className="mt-6 rounded-[28px] border border-[var(--lime)]/35 bg-[var(--lime)]/10 p-5 md:p-6">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
-                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--ink-on-bright)]/70">
+                <p className="text-sm font-semibold text-[var(--ink-on-bright)]/80">
                   Host control
                 </p>
                 <p className="mt-1 font-display text-2xl text-[var(--ink-on-bright)] md:text-3xl">
@@ -210,7 +210,7 @@ export default function LivePage() {
             </div>
           </div>
         ) : (
-          <div className="mt-6 rounded-[24px] border border-white/10 bg-white/5 px-4 py-3 text-sm text-[var(--ink-muted)]">
+          <div className="mt-6 rounded-[24px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--ink-muted)]">
             Demo started. Players left the waiting room and can log meals.
           </div>
         )}
@@ -291,7 +291,7 @@ function Stat({
 }) {
   return (
     <div className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] px-4 py-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ink-faint)]">
+      <p className="text-xs font-semibold text-[var(--ink-faint)]">
         {label}
       </p>
       <p
@@ -334,7 +334,7 @@ function SquadCard({
             className={`rounded-full px-2.5 py-1 text-xs font-bold ${
               open === 0
                 ? "bg-[var(--lime)] text-[var(--ink-on-bright)]"
-                : "bg-white/10 text-[var(--ink)]"
+                : "bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)]"
             }`}
           >
             {open === 0 ? "Ready" : "Filling"}
@@ -344,7 +344,7 @@ function SquadCard({
           {squad.memberNames.map((name) => (
             <span
               key={name}
-              className="rounded-full bg-white/8 px-3 py-1 text-xs font-semibold text-[var(--ink)]"
+              className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)]"
             >
               {name}
             </span>
@@ -393,7 +393,7 @@ function SquadCard({
         </span>
       </div>
 
-      <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-[var(--ink-faint)]">
+      <p className="mt-4 text-xs font-semibold text-[var(--ink-faint)]">
         Goal-days
       </p>
       <p className="font-display text-2xl text-[var(--ink)]">
@@ -405,7 +405,7 @@ function SquadCard({
         max={Math.max(1, squad.weeklyGoalTarget)}
       />
 
-      <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-[var(--ink-faint)]">
+      <p className="mt-4 text-xs font-semibold text-[var(--ink-faint)]">
         Shared meals
       </p>
       <p className="text-sm font-semibold text-[var(--ink)]">

@@ -100,11 +100,9 @@ export function RankScreen() {
       <SectionCard className="overflow-hidden p-0" glass={false}>
         <div
           className="px-4 pb-5 pt-5"
-          style={{
-            background: `radial-gradient(ellipse at 50% 0%, ${MEDAL_LOOK[rank.id].glow} 0%, transparent 60%), var(--card-solid)`,
-          }}
+          style={{ background: "var(--card-solid)" }}
         >
-          <p className="text-center text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--ink-faint)]">
+          <p className="text-center text-xs font-semibold text-[var(--ink-faint)]">
             Your bunch rank
           </p>
           <div className="mt-3 flex flex-col items-center">
@@ -197,7 +195,7 @@ export function RankScreen() {
           </div>
           {squad.giftRedeemed && squad.giftCode ? (
             <div className="mt-3 rounded-2xl border border-[var(--lime)]/40 bg-[var(--lime)]/10 px-3 py-3 text-center">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+              <p className="text-[11px] font-semibold text-[var(--ink-faint)]">
                 Redeemed code
               </p>
               <p className="mt-1 font-display text-2xl tracking-wide text-[var(--lime)]">
@@ -245,7 +243,7 @@ export function RankScreen() {
         </SectionCard>
       )}
 
-      <p className="mt-5 text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--peach)]">
+      <p className="mt-5 text-sm font-semibold text-[var(--peach)]">
         Medal ladder
       </p>
       <div className="mt-3 grid grid-cols-3 gap-2.5">
@@ -273,12 +271,12 @@ function PathRow({
   detail: string;
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+    <div className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5">
       <span
         className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
           ok
             ? "bg-[var(--lime)] text-[var(--ink-on-bright)]"
-            : "bg-white/10 text-[var(--ink-muted)]"
+            : "bg-[var(--lavender)] text-[var(--ink-muted)]"
         }`}
       >
         {ok ? <Check className="h-4 w-4" /> : icon}
@@ -311,7 +309,7 @@ function MedalTierCard({
         active
           ? "border-[var(--lime)] bg-[var(--lime)]/10"
           : reached
-            ? "border-white/15 bg-white/5"
+            ? "border-[var(--line)] bg-[var(--surface)]"
             : "border-white/10 bg-[var(--card-solid)] opacity-80"
       }`}
     >

@@ -33,12 +33,12 @@
 
   --background: var(--mist);
   --foreground: var(--ink);
-  --card: rgba(36, 33, 62, 0.72);
+  --card: #241f3e;
   --card-solid: #241f3e;
   --card-border: rgba(255, 255, 255, 0.1);
   --bubble-me: #5b50e8;
   --bubble-them: #2c2944;
-  --glass: rgba(255, 255, 255, 0.07);
+  --glass: #1e1b34;
 }
 
 html,
@@ -48,11 +48,7 @@ body {
 
 body {
   color: var(--foreground);
-  background:
-    radial-gradient(ellipse 70% 45% at 5% 0%, rgba(255, 174, 152, 0.22), transparent 55%),
-    radial-gradient(ellipse 55% 40% at 95% 8%, rgba(223, 255, 131, 0.14), transparent 50%),
-    radial-gradient(ellipse 50% 35% at 60% 100%, rgba(91, 80, 232, 0.22), transparent 45%),
-    #100f18;
+  background: #100f18;
   font-family: var(--font-body), system-ui, sans-serif;
 }
 
@@ -98,11 +94,7 @@ body {
   height: min(84dvh, 820px);
   border-radius: 40px;
   overflow: hidden;
-  background:
-    radial-gradient(120% 80% at 10% -10%, rgba(255, 174, 152, 0.28), transparent 50%),
-    radial-gradient(90% 60% at 110% 15%, rgba(223, 255, 131, 0.16), transparent 45%),
-    radial-gradient(80% 50% at 50% 100%, rgba(91, 80, 232, 0.2), transparent 55%),
-    linear-gradient(180deg, #1c1728 0%, #14121f 55%, #0e0d16 100%);
+  background: linear-gradient(180deg, #1c1728 0%, #14121f 55%, #0e0d16 100%);
   box-shadow:
     0 40px 90px rgba(0, 0, 0, 0.55),
     0 0 0 1px rgba(255, 255, 255, 0.08),
@@ -110,33 +102,6 @@ body {
   animation: phone-in 0.7s ease-out both;
 }
 
-.phone-shell::before {
-  content: "";
-  position: absolute;
-  width: 220px;
-  height: 220px;
-  right: -70px;
-  top: 18%;
-  border-radius: 60% 40% 55% 45%;
-  background: rgba(91, 80, 232, 0.28);
-  filter: blur(2px);
-  pointer-events: none;
-  z-index: 0;
-  animation: blob-drift 12s ease-in-out infinite;
-}
-
-.phone-shell::after {
-  content: "";
-  position: absolute;
-  width: 180px;
-  height: 180px;
-  left: -60px;
-  bottom: 22%;
-  border-radius: 45% 55% 40% 60%;
-  background: rgba(223, 255, 131, 0.08);
-  pointer-events: none;
-  z-index: 0;
-}
 
 .phone-scroll {
   position: relative;
@@ -328,15 +293,6 @@ body {
   }
 }
 
-@keyframes blob-drift {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate(-12px, 18px) rotate(8deg);
-  }
-}
 
 @keyframes floaty {
   0%,
@@ -392,10 +348,7 @@ body {
 }
 
 .live-stage {
-  background:
-    radial-gradient(ellipse 70% 45% at 0% 0%, rgba(91, 80, 232, 0.4), transparent 55%),
-    radial-gradient(ellipse 50% 40% at 100% 0%, rgba(223, 255, 131, 0.1), transparent 50%),
-    #100f18;
+  background: #100f18;
 }
 
 .glass-card {

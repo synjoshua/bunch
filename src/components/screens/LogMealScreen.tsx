@@ -1,9 +1,9 @@
 "use client";
 
-import { Button, ProgressBar, ScreenHeader, SectionCard } from "@/components/ui";
+import { Button, ScreenHeader, SectionCard } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import { fileToMealDataUrl } from "@/lib/image";
-import { ImagePlus, Loader2, Minus, Plus, Sparkles } from "lucide-react";
+import { ImagePlus, Loader2, Sparkles } from "lucide-react";
 import { useRef, useState } from "react";
 
 type Macros = {
@@ -164,7 +164,7 @@ export function LogMealScreen() {
             <p className="text-xs text-[var(--ink-muted)]">Preparing photo…</p>
           ) : null}
           {aiNote ? (
-            <p className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-xs leading-relaxed text-[var(--ink-muted)]">
+            <p className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs leading-relaxed text-[var(--ink-muted)]">
               <span className="font-bold text-[var(--lime)]">
                 {aiSource === "ai" ? "AI" : "Demo AI"}:{" "}
               </span>
@@ -173,7 +173,7 @@ export function LogMealScreen() {
           ) : null}
 
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-faint)]">
+            <span className="text-xs font-semibold text-[var(--ink-faint)]">
               Meal name
             </span>
             <input
@@ -194,38 +194,28 @@ export function LogMealScreen() {
 
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-faint)]">
+              <span className="text-xs font-semibold text-[var(--ink-faint)]">
                 Protein → daily goal
               </span>
-              <span className="font-display text-xl text-[var(--ink)]">
-                {protein}g
+              <span className="font-display text-2xl text-[var(--ink)]">
+                {protein}
+                <span className="text-base text-[var(--ink-muted)]">g</span>
               </span>
             </div>
-            <div className="mt-2 flex items-center gap-3">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                aria-label="Decrease protein"
-                onClick={() => setProtein((p) => Math.max(5, p - 1))}
-              >
-                <Minus className="h-4 w-4" />
-              </Button>
-              <ProgressBar
-                className="flex-1"
-                value={Math.min(protein, 60)}
-                max={60}
-                tone="amber"
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                aria-label="Increase protein"
-                onClick={() => setProtein((p) => Math.min(80, p + 1))}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
+            <input
+              type="range"
+              min={5}
+              max={80}
+              step={1}
+              value={protein}
+              onChange={(e) => setProtein(Number(e.target.value))}
+              aria-label="Protein grams"
+              className="mt-3 w-full cursor-pointer"
+              style={{ accentColor: "var(--lime)" }}
+            />
+            <div className="mt-1 flex justify-between text-[10px] text-[var(--ink-faint)]">
+              <span>5g</span>
+              <span>80g</span>
             </div>
             <p className="mt-2 text-xs text-[var(--ink-muted)]">
               After save:{" "}
@@ -316,8 +306,8 @@ export function LogMealScreen() {
 
 function MacroChip({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 px-2.5 py-2 text-center">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+    <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-2.5 py-2 text-center">
+      <p className="text-[10px] font-bold text-[var(--ink-faint)]">
         {label}
       </p>
       <p className="font-display text-lg text-[var(--ink)]">{value}</p>

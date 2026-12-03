@@ -20,7 +20,7 @@ export function ProfileScreen() {
 
   return (
     <div className="px-5 pb-8 pt-6 animate-rise">
-      <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--peach)]">
+      <p className="text-sm font-semibold text-[var(--peach)]">
         Your profile
       </p>
       <div className="mt-3 flex items-center gap-3">
@@ -36,7 +36,7 @@ export function ProfileScreen() {
       </div>
 
       <SectionCard className="mt-5 p-4" glass={false}>
-        <p className="text-xs font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+        <p className="text-xs font-semibold text-[var(--ink-faint)]">
           Today&apos;s protein
         </p>
         <p className="mt-1 font-display text-3xl text-[var(--ink)]">

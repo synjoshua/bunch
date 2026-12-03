@@ -14,7 +14,7 @@ export function JoinScreen() {
   return (
     <div className="flex min-h-full flex-col px-5 pb-8 pt-8 animate-rise">
       <p className="font-display text-2xl text-[var(--lime)]">bunch</p>
-      <p className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--peach)]">
+      <p className="mt-1 text-sm font-semibold text-[var(--peach)]">
         Eat better as a bunch
       </p>
 
@@ -56,7 +56,7 @@ export function JoinScreen() {
 
       <div className="mt-5 space-y-3">
         <label className="block">
-          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+          <span className="mb-1.5 block text-xs font-semibold text-[var(--ink-faint)]">
             Player name
           </span>
           <input
@@ -68,7 +68,7 @@ export function JoinScreen() {
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+          <span className="mb-1.5 block text-xs font-semibold text-[var(--ink-faint)]">
             Bunch code
           </span>
           <input

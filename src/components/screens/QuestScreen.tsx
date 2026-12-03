@@ -35,7 +35,7 @@ export function QuestScreen() {
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b14] via-[#0d0b14]/70 to-black/30" />
         <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-3">
           <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--lime)]">
+            <p className="text-[10px] font-bold text-[var(--lime)]">
               Bunch cookbook
             </p>
             <p className="font-display text-2xl text-white drop-shadow">
@@ -52,7 +52,7 @@ export function QuestScreen() {
 
       <SectionCard className="p-4" glass={false}>
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+          <p className="text-xs font-semibold text-[var(--ink-faint)]">
             This week&apos;s shares
           </p>
           <p className="text-xs font-bold text-[var(--ink-muted)]">
@@ -66,7 +66,7 @@ export function QuestScreen() {
           tone="sky"
         />
 
-        <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+        <div className="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-bold text-[var(--ink)]">
@@ -79,8 +79,8 @@ export function QuestScreen() {
             </div>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-white/5 px-3 py-2">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+            <div className="rounded-xl bg-[var(--lavender)] px-3 py-2">
+              <p className="text-[10px] font-bold text-[var(--ink-faint)]">
                 100% goals
               </p>
               <p className="font-display text-xl text-[var(--ink)]">
@@ -90,8 +90,8 @@ export function QuestScreen() {
                 </span>
               </p>
             </div>
-            <div className="rounded-xl bg-white/5 px-3 py-2">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+            <div className="rounded-xl bg-[var(--lavender)] px-3 py-2">
+              <p className="text-[10px] font-bold text-[var(--ink-faint)]">
                 Shared
               </p>
               <p className="font-display text-xl text-[var(--ink)]">

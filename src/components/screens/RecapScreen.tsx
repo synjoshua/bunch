@@ -25,7 +25,7 @@ export function RecapScreen() {
       />
 
       <SectionCard className="p-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ink-faint)]">
+        <p className="text-xs font-semibold text-[var(--ink-faint)]">
           Goal-days completed
         </p>
         <p className="mt-2 font-display text-4xl text-[var(--ink)]">

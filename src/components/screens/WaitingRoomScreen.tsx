@@ -24,7 +24,7 @@ export function WaitingRoomScreen() {
 
   return (
     <div className="flex min-h-full flex-col px-5 pb-10 pt-8 animate-rise">
-      <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--peach)]">
+      <p className="text-sm font-semibold text-[var(--peach)]">
         Waiting room
       </p>
       <h1 className="mt-2 font-display text-3xl leading-none text-[var(--ink)]">
@@ -37,7 +37,7 @@ export function WaitingRoomScreen() {
 
       <div className="mt-5 rounded-[28px] border border-white/10 bg-[var(--card-solid)] p-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+          <p className="text-xs font-semibold text-[var(--ink-faint)]">
             Your bunch
           </p>
           <p className="text-xs font-bold text-[var(--lime)]">
@@ -79,7 +79,7 @@ export function WaitingRoomScreen() {
         )}
       </div>
 
-      <div className="mt-3 flex items-center gap-3 rounded-[24px] border border-white/10 bg-white/[0.04] px-4 py-3">
+      <div className="mt-3 flex items-center gap-3 rounded-[24px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--ralli-deep)] text-[var(--cream)]">
           <Users className="h-5 w-5" />
         </span>

@@ -8,7 +8,7 @@ import {
 } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import { FOOD_SHOTS, SAMPLE_MEALS, rankForPoints } from "@/lib/types";
-import { ChefHat, Gift, MessageCircle, Send } from "lucide-react";
+import { Camera, ChefHat, Gift, MessageCircle, Send } from "lucide-react";
 import { useState } from "react";
 
 export function HomeScreen() {
@@ -30,22 +30,23 @@ export function HomeScreen() {
   const checkedIn = people.filter((m) => m.checkedInToday).length;
   const recentChat = [...squad.messages]
     .filter((m) => m.kind !== "system")
-    .slice(-4);
+    .slice(-2);
   const weekPct = Math.round(
     (squad.weeklyGoalDays / Math.max(1, squad.weeklyGoalTarget)) * 100,
   );
-  const pantry = squad.mealIdeas.length
-    ? squad.mealIdeas.slice(0, 6)
-    : SAMPLE_MEALS.map((m, i) => ({
-        id: `sample-${i}`,
-        title: m.name,
-        image: m.image,
-        protein: m.protein,
-        authorName: "kitchen",
-      }));
+  const realMeals = squad.mealIdeas.slice(0, 6);
+
+  const handleHomeSend = async () => {
+    const text = chatDraft.trim();
+    if (!text) return;
+    setChatDraft("");
+    await sendChat(text);
+    goTo("chat");
+  };
 
   return (
     <div className="px-5 pb-8 pt-6 animate-rise">
+      {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Avatar short={you.short} color={you.color} size="lg" ring />
@@ -55,52 +56,79 @@ export function HomeScreen() {
               {squad.name}
             </p>
             {sessionStats?.demoStarted && leaderboardTotal !== null && leaderboardTotal > 1 && leaderboardPosition !== null && (
-              <p className="mt-0.5 text-[11px] font-bold text-[var(--ink-faint)]">
+              <p className="mt-0.5 text-sm font-bold text-[var(--lime)]">
                 #{leaderboardPosition} of {leaderboardTotal} bunches
               </p>
             )}
           </div>
         </div>
-        <span className="xp-chip">{squad.rankPoints} XP</span>
+        <button
+          type="button"
+          onClick={() => goTo("rank")}
+          className="xp-chip"
+          aria-label="View rank"
+        >
+          {squad.rankPoints} XP
+        </button>
       </div>
 
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-        {(
-          pantry as Array<{
-            id: string;
-            title?: string;
-            name?: string;
-            image: string;
-          }>
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => goTo("quest")}
-            className="relative h-20 w-28 shrink-0 overflow-hidden rounded-[18px] border border-white/10"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={item.image}
-              alt={item.title || item.name || "meal"}
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1.5 py-1">
-              <p className="truncate text-[9px] font-bold text-white">
-                {item.title || item.name}
-              </p>
-            </div>
-          </button>
-        ))}
-      </div>
-      <p className="mt-1.5 text-[11px] text-[var(--ink-faint)]">
-        Bunch pantry · code {sessionCode}
-      </p>
+      {/* Primary CTA — only when user hasn't logged today */}
+      {!you.mealLogged && (
+        <button
+          type="button"
+          onClick={() => goTo("log")}
+          className="mt-4 flex w-full items-center gap-3 rounded-[24px] bg-[var(--lime)] px-4 py-3.5 text-left"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--ink-on-bright)]/15">
+            <Camera className="h-4 w-4 text-[var(--ink-on-bright)]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-lg leading-none text-[var(--ink-on-bright)]">
+              Log your meal
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--ink-on-bright)]/70">
+              Snap a plate, hit your protein goal
+            </p>
+          </div>
+        </button>
+      )}
 
+      {/* Pantry strip — only shown when real meals exist */}
+      {realMeals.length > 0 && (
+        <>
+          <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+            {realMeals.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => goTo("quest")}
+                className="relative h-20 w-28 shrink-0 overflow-hidden rounded-[18px] border border-white/10"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1.5 py-1">
+                  <p className="truncate text-[9px] font-bold text-white">
+                    {item.title}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] text-[var(--ink-faint)]">
+            Bunch pantry · code {sessionCode}
+          </p>
+        </>
+      )}
+
+      {/* Bunch progress */}
       <SectionCard className="mt-4 p-4" glass={false}>
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-[var(--ink-faint)]">
+            <p className="text-xs font-semibold text-[var(--ink-faint)]">
               Bunch progress
             </p>
             <p className="mt-1 font-display text-3xl text-[var(--ink)]">
@@ -110,7 +138,7 @@ export function HomeScreen() {
               </span>
             </p>
             <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-              Goes up each time someone logs a meal
+              Goes up when someone hits their daily protein goal
             </p>
           </div>
           <p className="rounded-full bg-[var(--lime)] px-3 py-1 text-sm font-extrabold text-[var(--ink-on-bright)]">
@@ -125,6 +153,7 @@ export function HomeScreen() {
         />
       </SectionCard>
 
+      {/* Shared meals */}
       <SectionCard
         className="mt-3 overflow-hidden p-0"
         onClick={() => goTo("quest")}
@@ -156,19 +185,11 @@ export function HomeScreen() {
         </div>
       </SectionCard>
 
+      {/* Bunch chat */}
       <SectionCard className="mt-3 p-4" glass={false}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <MessageCircle className="h-4 w-4 text-[var(--lime)]" />
-            <p className="font-display text-lg text-[var(--ink)]">Bunch chat</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => goTo("chat")}
-            className="text-xs font-bold text-[var(--peach)]"
-          >
-            Full chat
-          </button>
+        <div className="flex items-center gap-2">
+          <MessageCircle className="h-4 w-4 text-[var(--lime)]" />
+          <p className="font-display text-lg text-[var(--ink)]">Bunch chat</p>
         </div>
         <div className="mt-3 space-y-2.5">
           {recentChat.length === 0 ? (
@@ -183,20 +204,12 @@ export function HomeScreen() {
                   color={msg.authorColor}
                   size="sm"
                 />
-                <div className="min-w-0 flex-1 rounded-2xl bg-white/5 px-3 py-2">
+                <div className="min-w-0 flex-1 rounded-2xl bg-[var(--surface)] px-3 py-2">
                   <p className="text-[11px] font-bold text-[var(--peach)]">
                     {msg.authorId === you.id ? "You" : msg.authorName}
                     {msg.kind === "meal" ? " · plated" : ""}
                   </p>
-                  {msg.kind === "meal" && msg.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={msg.image}
-                      alt={msg.mealTitle || "meal"}
-                      className="mt-1.5 h-20 w-full rounded-xl object-cover"
-                    />
-                  ) : null}
-                  <p className="mt-0.5 line-clamp-2 text-xs text-[var(--ink)]">
+                  <p className="mt-0.5 line-clamp-1 text-xs text-[var(--ink)]">
                     {msg.kind === "meal"
                       ? `${msg.mealTitle || "Meal"}${
                           typeof msg.protein === "number"
@@ -217,9 +230,7 @@ export function HomeScreen() {
             onKeyDown={(e) => {
               if (e.key === "Enter" && chatDraft.trim()) {
                 e.preventDefault();
-                const text = chatDraft.trim();
-                setChatDraft("");
-                void sendChat(text);
+                void handleHomeSend();
               }
             }}
             placeholder="Message the bunch…"
@@ -230,23 +241,26 @@ export function HomeScreen() {
             size="sm"
             disabled={loading || !chatDraft.trim()}
             aria-label="Send"
-            onClick={() => {
-              const text = chatDraft.trim();
-              if (!text) return;
-              setChatDraft("");
-              void sendChat(text);
-            }}
+            onClick={() => void handleHomeSend()}
           >
             <Send className="h-4 w-4" />
           </Button>
         </div>
+        <button
+          type="button"
+          onClick={() => goTo("chat")}
+          className="mt-2.5 w-full rounded-2xl border border-[var(--line)] py-2 text-sm font-bold text-[var(--peach)]"
+        >
+          Open full chat →
+        </button>
       </SectionCard>
 
+      {/* In your bunch */}
       <SectionCard className="mt-3 p-4" glass={false}>
         <div className="flex items-center justify-between">
           <p className="text-sm font-bold text-[var(--ink)]">In your bunch</p>
           <p className="text-xs text-[var(--ink-faint)]">
-            {checkedIn}/{people.length} ate / checked in
+            {checkedIn}/{people.length} logged today
             {sessionStats ? ` · ${sessionStats.humanCount} in class` : ""}
           </p>
         </div>
@@ -285,8 +299,13 @@ export function HomeScreen() {
         ) : null}
       </SectionCard>
 
+      {/* Fuel + Loot */}
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <SectionCard className="overflow-hidden p-0" glass={false}>
+        <SectionCard
+          className="overflow-hidden p-0"
+          glass={false}
+          onClick={() => goTo("log")}
+        >
           <div className="relative h-14">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -299,7 +318,7 @@ export function HomeScreen() {
           <div className="p-3 pt-1">
             <p className="text-xs text-[var(--ink-faint)]">Your fuel</p>
             <p className="font-display text-xl text-[var(--ink)]">
-              {Math.min(you.personalProtein, you.proteinTarget)}
+              {Math.min(you.personalProtein, you.proteinTarget + 40)}
               <span className="text-sm text-[var(--ink-muted)]">
                 /{you.proteinTarget}g
               </span>

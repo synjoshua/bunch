@@ -30,7 +30,7 @@ export function Button({
         variant === "lime" &&
           "bg-[var(--lime)] text-[var(--ink-on-bright)] shadow-[0_14px_32px_rgba(223,255,131,0.28)] hover:brightness-105",
         variant === "secondary" &&
-          "bg-[var(--glass)] text-[var(--ink)] border border-white/15 backdrop-blur-md",
+          "bg-[var(--surface)] text-[var(--ink)] border border-[var(--line)]",
         variant === "soft" && "bg-[var(--leaf-soft)] text-[var(--leaf-deep)]",
         variant === "ghost" && "bg-transparent text-[var(--ink-muted)]",
         className,
@@ -87,13 +87,9 @@ export function ProgressBar({
         className={cn(
           "h-full rounded-full transition-all duration-700 ease-out",
           striped && "stripe-fill",
-          !striped &&
-            tone === "leaf" &&
-            "bg-gradient-to-r from-[#7167f0] to-[var(--teal)]",
+          !striped && tone === "leaf" && "bg-[var(--ralli)]",
           !striped && tone === "amber" && "bg-[var(--lime)]",
-          !striped &&
-            tone === "sky" &&
-            "bg-gradient-to-r from-[var(--peach)] to-[var(--ralli)]",
+          !striped && tone === "sky" && "bg-[var(--sky)]",
         )}
         style={{ width: `${pct}%` }}
       />

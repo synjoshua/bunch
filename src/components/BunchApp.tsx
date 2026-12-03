@@ -57,9 +57,9 @@ function RankUpOverlay() {
       <div
         className="animate-rank-up w-full rounded-[32px] p-6 text-center"
         style={{
-          background: `radial-gradient(ellipse at 50% -5%, ${style.glow}, transparent 60%), linear-gradient(160deg, #2a2544 0%, #1a1830 100%)`,
+          background: "linear-gradient(160deg, #2a2544 0%, #1a1830 100%)",
           border: "1px solid rgba(255, 255, 255, 0.12)",
-          boxShadow: `0 24px 60px rgba(0, 0, 0, 0.6), 0 0 40px ${style.glow}`,
+          boxShadow: "0 24px 60px rgba(0, 0, 0, 0.6)",
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -67,13 +67,13 @@ function RankUpOverlay() {
           className="mx-auto flex h-24 w-24 items-center justify-center rounded-full"
           style={{
             background: style.face,
-            boxShadow: `0 0 0 3px rgba(255, 255, 255, 0.15), 0 12px 36px ${style.glow}`,
+            boxShadow: "0 0 0 3px rgba(255, 255, 255, 0.15), 0 12px 24px rgba(0,0,0,0.4)",
           }}
         >
           <Medal className="h-10 w-10 text-[var(--ink-on-bright)]/80" strokeWidth={2} />
         </div>
 
-        <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--ink-faint)]">
+        <p className="mt-4 text-xs font-semibold text-[var(--ink-faint)]">
           Rank up
         </p>
         <h2 className="mt-1 font-display text-5xl leading-none text-[var(--ink)]">
@@ -108,7 +108,7 @@ function RankUpOverlay() {
           )}
           <button
             type="button"
-            className={`${isGoldPlus ? "" : "flex-1 "}rounded-2xl border border-white/15 bg-white/5 px-5 py-3.5 text-sm font-bold text-[var(--ink-muted)]`}
+            className={`${isGoldPlus ? "" : "flex-1 "}rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-3.5 text-sm font-bold text-[var(--ink-muted)]`}
             onClick={clearRankUp}
           >
             {isGoldPlus ? "Later" : "Nice!"}
