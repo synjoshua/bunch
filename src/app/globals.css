@@ -31,6 +31,11 @@
   --coral: var(--peach);
   --coral-soft: #3a2a28;
 
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
   --background: var(--mist);
   --foreground: var(--ink);
   --card: #241f3e;
@@ -119,23 +124,23 @@ body {
 /* Simple bottom tab bar with icon + title */
 .phone-nav {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 40;
   display: flex;
   align-items: stretch;
-  gap: 2px;
-  padding: 8px 6px 10px;
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(18, 16, 30, 0.94);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(16px);
+  gap: 0;
+  padding: 6px 0 max(10px, env(safe-area-inset-bottom));
+  border-radius: 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  background: #0e0d16;
+  backdrop-filter: blur(12px);
 }
 
 .phone-shell:has(.phone-nav) .phone-scroll {
-  padding-bottom: 96px;
+  padding-bottom: 72px;
 }
 
 /* Chat fills the phone shell; messages scroll inside */
@@ -151,19 +156,20 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-  padding: 6px 2px;
+  padding: 6px 4px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 0;
   background: transparent;
   color: var(--ink-faint);
   cursor: pointer;
+  transition: color 0.15s ease;
 }
 
 .nav-tab.is-active {
-  color: var(--ink-on-bright);
-  background: var(--lime);
+  color: var(--lime);
+  background: transparent;
 }
 
 .nav-tab-icon {
