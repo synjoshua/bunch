@@ -1,4 +1,4 @@
-import { getLiveBoard, resetSession, seedScenario } from "@/lib/session-store";
+import { getLiveBoard, resetSession, seedScenario, setHeroDemo } from "@/lib/session-store";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -10,6 +10,7 @@ export async function POST(request: Request) {
       action?: string;
       scenarioId?: string;
       sessionCode?: string;
+      heroState?: string | null;
     };
     const sessionCode = body.sessionCode ?? "BUNCH";
 
@@ -23,6 +24,10 @@ export async function POST(request: Request) {
 
     if (body.action === "status") {
       return NextResponse.json(getLiveBoard(sessionCode));
+    }
+
+    if (body.action === "heroDemo") {
+      return NextResponse.json(setHeroDemo(sessionCode, body.heroState ?? null));
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });

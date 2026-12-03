@@ -2,8 +2,27 @@
 
 import { Avatar, Button, ProgressBar } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
-import { FOOD_SHOTS, nextRank, rankForPoints, type RankId } from "@/lib/types";
-import { Camera, CheckCircle2, ChevronRight, Dumbbell, Heart, MessageCircle, Send } from "lucide-react";
+import {
+  FOOD_SHOTS,
+  SAMPLE_MEALS,
+  nextRank,
+  rankForPoints,
+  type Member,
+  type RankId,
+  type SquadView,
+} from "@/lib/types";
+import {
+  Camera,
+  CheckCircle2,
+  ChevronRight,
+  Dumbbell,
+  Gift,
+  Heart,
+  MessageCircle,
+  Send,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 
 const RANK_BADGE: Record<RankId, { bg: string; color: string }> = {
@@ -22,6 +41,418 @@ function todayLabel() {
     day: "numeric",
   });
 }
+
+// ── Hero state resolution ──────────────────────────────────────────────────
+
+type HeroStateId =
+  | "default"
+  | "just-logged"
+  | "in-progress"
+  | "goal-complete"
+  | "reward-unlocked"
+  | "weekly-recap"
+  | "inactive-bunch";
+
+function resolveHeroState(you: Member, squad: SquadView): HeroStateId {
+  if (squad.heroDemo) return squad.heroDemo as HeroStateId;
+
+  // Earned an unlock at Gold or above that hasn't been redeemed yet
+  if (squad.rankPoints >= 16 && !squad.giftRedeemed) return "reward-unlocked";
+
+  if (you.goalDayComplete) return "goal-complete";
+
+  const lastUserMeal = [...squad.messages]
+    .filter((m) => m.kind === "meal" && m.authorId === you.id)
+    .at(-1);
+  if (lastUserMeal && Date.now() - lastUserMeal.createdAt < 3 * 60 * 1000) {
+    return "just-logged";
+  }
+
+  if (you.mealLogged) return "in-progress";
+  return "default";
+}
+
+// ── Hero sub-components ────────────────────────────────────────────────────
+
+function DefaultHero({ you, onLog }: { you: Member; onLog: () => void }) {
+  return (
+    <div
+      className="overflow-hidden rounded-[var(--radius-xl)]"
+      style={{ background: "var(--lavender-soft)" }}
+    >
+      <div className="flex min-h-[148px] items-stretch">
+        <div className="flex flex-1 flex-col justify-between p-5">
+          <div>
+            <h2
+              className="font-display text-[1.5rem] leading-[1.1]"
+              style={{ color: "#17151f" }}
+            >
+              What&apos;s on<br />your plate?
+            </h2>
+            <p className="mt-1.5 text-xs" style={{ color: "#5a4f72" }}>
+              Anything goes. Homemade,<br />takeout, a snack—share it!
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onLog}
+            className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-sm font-extrabold"
+            style={{ background: "var(--lime)", color: "#17151f" }}
+          >
+            <Camera className="h-3.5 w-3.5" strokeWidth={2.5} />
+            {you.mealLogged ? "Log another" : "Log a meal"}
+          </button>
+        </div>
+        <div className="flex w-[118px] flex-col gap-0.5 p-0.5 pl-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={FOOD_SHOTS[0]}
+            alt=""
+            className="w-full flex-1 object-cover"
+            style={{ borderRadius: "0 20px 0 0" }}
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={FOOD_SHOTS[2]}
+            alt=""
+            className="w-full flex-1 object-cover"
+            style={{ borderRadius: "0 0 20px 0" }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function JustLoggedHero({
+  you,
+  squad,
+  onLog,
+}: {
+  you: Member;
+  squad: SquadView;
+  onLog: () => void;
+}) {
+  const lastMeal = [...squad.messages]
+    .filter((m) => m.kind === "meal" && m.authorId === you.id)
+    .at(-1);
+  const proteinAdded = lastMeal?.protein ?? you.personalProtein;
+  const remaining = Math.max(0, you.proteinTarget - you.personalProtein);
+  const image = lastMeal?.image ?? FOOD_SHOTS[1];
+
+  return (
+    <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)]">
+      <div className="flex items-center gap-3 p-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={image}
+          alt=""
+          className="h-[64px] w-[64px] shrink-0 rounded-2xl object-cover"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span
+              className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold"
+              style={{ background: "var(--lime)", color: "#17151f" }}
+            >
+              +{proteinAdded}g protein
+            </span>
+          </div>
+          <p className="mt-1 truncate text-sm font-bold text-[var(--ink)]">
+            {lastMeal?.mealTitle || "Meal logged"}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--ink-faint)]">
+            {remaining > 0
+              ? `${remaining}g left to hit your goal`
+              : "Goal day — nice work"}
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-4 border-t border-[var(--line)] px-4 py-2.5">
+        <button
+          type="button"
+          onClick={onLog}
+          className="text-xs font-bold text-[var(--lime)]"
+        >
+          Log another →
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function InProgressHero({
+  you,
+  squad,
+  onLog,
+}: {
+  you: Member;
+  squad: SquadView;
+  onLog: () => void;
+}) {
+  const remaining = Math.max(0, you.proteinTarget - you.personalProtein);
+  const recipe = SAMPLE_MEALS[you.goalDaysDone % SAMPLE_MEALS.length];
+
+  return (
+    <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)]">
+      <div className="flex items-stretch">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={recipe.image}
+          alt={recipe.name}
+          className="h-[108px] w-[108px] shrink-0 object-cover"
+        />
+        <div className="flex flex-1 flex-col justify-between p-3.5">
+          <div>
+            <p className="text-[9px] font-extrabold uppercase tracking-widest text-[var(--ink-faint)]">
+              Try this
+            </p>
+            <p className="mt-0.5 text-sm font-bold text-[var(--ink)]">{recipe.name}</p>
+            <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+              +{recipe.protein}g · {recipe.tip}
+            </p>
+          </div>
+          <div className="mt-2 flex items-center justify-between">
+            <span className="text-[11px] text-[var(--ink-faint)]">
+              {remaining}g to go
+            </span>
+            <button
+              type="button"
+              onClick={onLog}
+              className="rounded-full px-3 py-1 text-[11px] font-extrabold"
+              style={{ background: "var(--lime)", color: "#17151f" }}
+            >
+              Log a meal
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GoalCompleteHero({
+  you,
+  squad,
+  onLeaderboard,
+}: {
+  you: Member;
+  squad: SquadView;
+  onLeaderboard: () => void;
+}) {
+  const teammates = squad.members.filter(
+    (m) => !m.isBot && !m.isYou && m.goalDayComplete,
+  );
+
+  return (
+    <div
+      className="overflow-hidden rounded-[var(--radius-xl)] p-4"
+      style={{ background: "linear-gradient(135deg, #1f3010 0%, #17230c 100%)" }}
+    >
+      <div className="flex items-start gap-3">
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          style={{ background: "var(--lime)" }}
+        >
+          <CheckCircle2
+            className="h-5 w-5"
+            style={{ color: "#17151f" }}
+            strokeWidth={2.5}
+          />
+        </span>
+        <div className="min-w-0">
+          <p
+            className="text-sm font-extrabold"
+            style={{ color: "var(--lime)" }}
+          >
+            Goal day complete
+          </p>
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+            {you.personalProtein}g protein today · {you.goalDaysDone}/{you.goalDaysPlanned} days this week
+          </p>
+        </div>
+      </div>
+
+      <p className="mt-3 text-[11px] text-[var(--ink-faint)]">
+        {teammates.length > 0
+          ? `${teammates.length} teammate${teammates.length > 1 ? "s" : ""} also hit their goal today.`
+          : "Logging more meals won't change your goal — you've got it."}
+      </p>
+
+      <button
+        type="button"
+        onClick={onLeaderboard}
+        className="mt-3 text-xs font-bold"
+        style={{ color: "var(--lime)" }}
+      >
+        See how your bunch is doing →
+      </button>
+    </div>
+  );
+}
+
+function RewardUnlockedHero({
+  squad,
+  onRank,
+}: {
+  squad: SquadView;
+  onRank: () => void;
+}) {
+  const rank = rankForPoints(squad.rankPoints);
+
+  return (
+    <div
+      className="overflow-hidden rounded-[var(--radius-xl)] p-4"
+      style={{ background: "linear-gradient(135deg, #2d2510 0%, #201a09 100%)" }}
+    >
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+            style={{ background: "linear-gradient(135deg,#FFE9A8,#E8A820)" }}
+          >
+            <Gift className="h-5 w-5 text-[#17151f]" strokeWidth={2} />
+          </span>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-[#E8A820]">
+              Gift card unlocked
+            </p>
+            <p className="font-display text-2xl leading-tight text-[var(--ink)]">
+              ${squad.giftAmount}
+            </p>
+            <p className="text-[11px] text-[var(--ink-faint)]">
+              {rank.label} rank · grocery gift card
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onRank}
+          className="shrink-0 rounded-full px-4 py-2 text-sm font-extrabold"
+          style={{ background: "var(--lime)", color: "#17151f" }}
+        >
+          Redeem →
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function WeeklyRecapHero({
+  squad,
+  onRecap,
+}: {
+  squad: SquadView;
+  onRecap: () => void;
+}) {
+  return (
+    <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
+      <div className="flex items-center gap-2.5">
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          style={{ background: "var(--ralli)" }}
+        >
+          <Trophy className="h-4.5 w-4.5 text-white" strokeWidth={2} />
+        </span>
+        <div>
+          <p className="text-sm font-bold text-[var(--ink)]">
+            Week {squad.weekNumber} recap ready
+          </p>
+          <p className="text-[11px] text-[var(--ink-faint)]">
+            {squad.weeklyGoalDays} goal-days hit · {squad.seasonWeeksHit}/4 season weeks
+          </p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onRecap}
+        className="mt-3 text-xs font-bold"
+        style={{ color: "var(--lime)" }}
+      >
+        View full recap →
+      </button>
+    </div>
+  );
+}
+
+function InactiveBunchHero({
+  squad,
+  onLog,
+}: {
+  squad: SquadView;
+  onLog: () => void;
+}) {
+  const inactive = squad.members.filter(
+    (m) => !m.isBot && !m.isYou && !m.checkedInToday,
+  ).length;
+
+  return (
+    <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
+      <div className="flex items-start gap-3">
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          style={{ background: "var(--peach-soft)" }}
+        >
+          <Users className="h-4 w-4 text-[#17151f]" strokeWidth={2} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-[var(--ink)]">
+            {inactive > 0
+              ? `${inactive} teammate${inactive > 1 ? "s haven't" : " hasn't"} logged this week`
+              : "Quiet week in the bunch"}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+            Your weekly target adjusts for active members — your progress is protected.
+          </p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onLog}
+        className="mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold"
+        style={{ background: "var(--lime)", color: "#17151f" }}
+      >
+        <Camera className="h-3 w-3" strokeWidth={2.5} />
+        Log a meal
+      </button>
+    </div>
+  );
+}
+
+function HeroCard({
+  you,
+  squad,
+  onLog,
+  onLeaderboard,
+  onRank,
+  onRecap,
+}: {
+  you: Member;
+  squad: SquadView;
+  onLog: () => void;
+  onLeaderboard: () => void;
+  onRank: () => void;
+  onRecap: () => void;
+}) {
+  const state = resolveHeroState(you, squad);
+
+  if (state === "just-logged")
+    return <JustLoggedHero you={you} squad={squad} onLog={onLog} />;
+  if (state === "in-progress")
+    return <InProgressHero you={you} squad={squad} onLog={onLog} />;
+  if (state === "goal-complete")
+    return <GoalCompleteHero you={you} squad={squad} onLeaderboard={onLeaderboard} />;
+  if (state === "reward-unlocked")
+    return <RewardUnlockedHero squad={squad} onRank={onRank} />;
+  if (state === "weekly-recap")
+    return <WeeklyRecapHero squad={squad} onRecap={onRecap} />;
+  if (state === "inactive-bunch")
+    return <InactiveBunchHero squad={squad} onLog={onLog} />;
+
+  return <DefaultHero you={you} onLog={onLog} />;
+}
+
+// ── Main screen ────────────────────────────────────────────────────────────
 
 export function HomeScreen() {
   const {
@@ -53,7 +484,6 @@ export function HomeScreen() {
     leaderboardTotal > 1 &&
     leaderboardPosition !== null;
 
-  // Show all meal posts with images (including user's own)
   const mealPosts = [...squad.messages]
     .filter((m) => m.kind === "meal" && m.image)
     .slice(-8)
@@ -89,54 +519,16 @@ export function HomeScreen() {
         </button>
       </div>
 
-      {/* ── MEAL HERO ──────────────────────────────────────────── */}
+      {/* ── CONTEXTUAL HERO ────────────────────────────────────── */}
       <div className="px-4 pb-4">
-        <div
-          className="overflow-hidden rounded-[var(--radius-xl)]"
-          style={{ background: "var(--lavender-soft)" }}
-        >
-          <div className="flex min-h-[148px] items-stretch">
-            <div className="flex flex-1 flex-col justify-between p-5">
-              <div>
-                <h2
-                  className="font-display text-[1.5rem] leading-[1.1]"
-                  style={{ color: "#17151f" }}
-                >
-                  What&apos;s on<br />your plate?
-                </h2>
-                <p className="mt-1.5 text-xs" style={{ color: "#5a4f72" }}>
-                  Anything goes. Homemade,<br />takeout, a snack—share it!
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => goTo("log")}
-                className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-sm font-extrabold"
-                style={{ background: "var(--lime)", color: "#17151f" }}
-              >
-                <Camera className="h-3.5 w-3.5" strokeWidth={2.5} />
-                {you.mealLogged ? "Log another" : "Log a meal"}
-              </button>
-            </div>
-            {/* Food photo collage */}
-            <div className="flex w-[118px] flex-col gap-0.5 p-0.5 pl-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={FOOD_SHOTS[0]}
-                alt=""
-                className="w-full flex-1 object-cover"
-                style={{ borderRadius: "0 20px 0 0" }}
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={FOOD_SHOTS[2]}
-                alt=""
-                className="w-full flex-1 object-cover"
-                style={{ borderRadius: "0 0 20px 0" }}
-              />
-            </div>
-          </div>
-        </div>
+        <HeroCard
+          you={you}
+          squad={squad}
+          onLog={() => goTo("log")}
+          onLeaderboard={() => goTo("leaderboard")}
+          onRank={() => goTo("rank")}
+          onRecap={() => goTo("recap")}
+        />
       </div>
 
       {/* ── PERSONAL PROGRESS ──────────────────────────────────── */}
@@ -146,7 +538,7 @@ export function HomeScreen() {
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#17151f]">
               <Dumbbell className="h-5 w-5" style={{ color: "var(--lime)" }} />
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-[11px] text-[var(--ink-faint)]">Today&apos;s protein</p>
               <p className="font-display text-2xl leading-tight text-[var(--ink)]">
                 {you.personalProtein}
@@ -188,7 +580,6 @@ export function HomeScreen() {
           onClick={() => goTo("leaderboard")}
           className="w-full rounded-[var(--radius-xl)] bg-[var(--card)] p-4 text-left"
         >
-          {/* Top row: rank badge + name + position */}
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div
@@ -226,7 +617,6 @@ export function HomeScreen() {
             )}
           </div>
 
-          {/* Member avatars + goal count */}
           <div className="mt-3 flex items-center justify-between">
             <div className="flex -space-x-1.5">
               {people.slice(0, 5).map((m) => (
@@ -245,7 +635,6 @@ export function HomeScreen() {
             </span>
           </div>
 
-          {/* Weekly progress - purple tone */}
           <ProgressBar
             className="mt-3"
             value={squad.weeklyGoalDays}
@@ -262,7 +651,9 @@ export function HomeScreen() {
       {/* ── SOCIAL FEED ────────────────────────────────────────── */}
       <div className="px-4 pb-4">
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-sm font-semibold text-[var(--ink)]">What everyone&apos;s eating</p>
+          <p className="text-sm font-semibold text-[var(--ink)]">
+            What everyone&apos;s eating
+          </p>
           {squad.mealIdeas.length > 0 && (
             <button
               type="button"
@@ -297,7 +688,6 @@ export function HomeScreen() {
                 key={msg.id}
                 className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--card)]"
               >
-                {/* Photo with overlays */}
                 <div className="relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -305,7 +695,6 @@ export function HomeScreen() {
                     alt={msg.mealTitle || "meal"}
                     className="aspect-square w-full object-cover"
                   />
-                  {/* Heart button top-right */}
                   <button
                     type="button"
                     className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm"
@@ -313,7 +702,6 @@ export function HomeScreen() {
                   >
                     <Heart className="h-3.5 w-3.5 text-white" strokeWidth={2} />
                   </button>
-                  {/* Avatar bottom-left overlaying photo */}
                   <div
                     className="absolute bottom-2 left-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-[9px] font-bold text-white ring-[1.5px] ring-white/40"
                     style={{ backgroundColor: msg.authorColor }}
@@ -321,7 +709,6 @@ export function HomeScreen() {
                     {msg.authorShort}
                   </div>
                 </div>
-                {/* Info below */}
                 <div className="px-2.5 pb-2.5 pt-2">
                   <p className="truncate text-[11px] font-semibold text-[var(--ink)]">
                     {msg.mealTitle || "Meal"}
@@ -381,9 +768,7 @@ export function HomeScreen() {
             </div>
           </button>
         ) : (
-          <p className="mb-2.5 text-xs text-[var(--ink-faint)]">
-            No messages yet.
-          </p>
+          <p className="mb-2.5 text-xs text-[var(--ink-faint)]">No messages yet.</p>
         )}
 
         <div className="flex items-center gap-2">

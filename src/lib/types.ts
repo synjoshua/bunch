@@ -83,6 +83,8 @@ export type Session = {
   squads: Record<string, Squad>;
   /** False until host hits Start on /live */
   demoStarted?: boolean;
+  /** Facilitator-controlled hero state override for demos */
+  heroDemo?: string;
 };
 
 export type SquadView = {
@@ -119,6 +121,7 @@ export type SquadView = {
   giftRedeemed: boolean;
   giftCode: string | null;
   giftAmount: number;
+  heroDemo?: string;
 };
 
 export type LiveSquadCard = {

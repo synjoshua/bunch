@@ -353,7 +353,19 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     giftRedeemed: Boolean(squad.giftRedeemed),
     giftCode: squad.giftCode ?? null,
     giftAmount: rank.reward,
+    heroDemo: session.heroDemo,
   };
+}
+
+export function setHeroDemo(sessionCode: string, heroState: string | null) {
+  const session = ensureSession(sessionCode);
+  if (heroState) {
+    session.heroDemo = heroState;
+  } else {
+    delete session.heroDemo;
+  }
+  touch(session);
+  return { ok: true };
 }
 
 export function getMemberState(sessionCode: string, memberId: string) {

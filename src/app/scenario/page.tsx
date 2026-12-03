@@ -112,6 +112,24 @@ export default function ScenarioPage() {
     }
   };
 
+  const setHeroState = async (heroState: string | null) => {
+    setLoading("hero-" + (heroState ?? "clear"));
+    try {
+      await fetch("/api/scenario", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "heroDemo", sessionCode: customCode, heroState }),
+      });
+      setResult({
+        message: heroState
+          ? `Hero state "${heroState}" active on ${customCode}`
+          : `Hero state cleared on ${customCode}`,
+      });
+    } finally {
+      setLoading(null);
+    }
+  };
+
   return (
     <main className="live-stage min-h-dvh px-5 py-8 md:px-10 md:py-10">
       <div className="mx-auto max-w-2xl">
@@ -174,6 +192,45 @@ export default function ScenarioPage() {
               </button>
             </div>
           ))}
+        </div>
+
+        {/* Hero state demo */}
+        <div className="mt-8 rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5">
+          <p className="font-display text-xl text-[var(--ink)]">Hero state demo</p>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            Force a specific hero on session <code className="font-bold">{customCode}</code> — all participants see it immediately.
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {([
+              { id: "default",         label: "Default",          desc: "No meals logged — food inspiration" },
+              { id: "just-logged",     label: "Just logged",      desc: "Post-log confirmation card" },
+              { id: "in-progress",     label: "In progress",      desc: "Logged, goal not complete" },
+              { id: "goal-complete",   label: "Goal complete",    desc: "Daily goal reached" },
+              { id: "reward-unlocked", label: "Reward unlocked",  desc: "Gift card CTA at Gold+" },
+              { id: "weekly-recap",    label: "Weekly recap",     desc: "Week summary ready" },
+              { id: "inactive-bunch",  label: "Inactive bunch",   desc: "Teammates haven't logged" },
+            ] as const).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                disabled={loading !== null}
+                onClick={() => void setHeroState(s.id === "default" ? null : s.id)}
+                className="rounded-[16px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-left disabled:opacity-50"
+              >
+                <p className="text-xs font-extrabold text-[var(--ink)]">{s.label}</p>
+                <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">{s.desc}</p>
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={loading !== null}
+              onClick={() => void setHeroState(null)}
+              className="rounded-[16px] border border-[var(--peach)]/40 bg-[var(--surface)] px-3 py-2.5 text-left disabled:opacity-50"
+            >
+              <p className="text-xs font-extrabold text-[var(--peach)]">Clear override</p>
+              <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">Back to automatic state</p>
+            </button>
+          </div>
         </div>
 
         {/* Custom session management */}

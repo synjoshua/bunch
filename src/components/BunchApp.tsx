@@ -13,7 +13,7 @@ import { WaitingRoomScreen } from "@/components/screens/WaitingRoomScreen";
 import { BunchProvider, useBunch } from "@/lib/bunch-context";
 import { type RankId } from "@/lib/types";
 import { Camera, ChefHat, Gift, Home, Medal, UserRound } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 const RANK_UP_STYLE: Record<RankId, { face: string; glow: string }> = {
   bronze: {
@@ -130,6 +130,11 @@ function RankUpOverlay() {
 
 function Shell() {
   const { screen, goTo, memberId } = useBunch();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [screen]);
   const showNav =
     Boolean(memberId) && screen !== "join" && screen !== "waiting";
 
@@ -181,7 +186,7 @@ function Shell() {
 
   return (
     <div className="phone-shell">
-      <div className="phone-scroll">
+      <div ref={scrollRef} className="phone-scroll">
         {screen === "join" && <JoinScreen />}
         {screen === "waiting" && <WaitingRoomScreen />}
         {screen === "home" && <HomeScreen />}
