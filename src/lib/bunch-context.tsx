@@ -6,13 +6,17 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import {
   DEFAULT_SESSION_CODE,
+  RANKS,
   SAMPLE_MEALS,
+  rankForPoints,
   type Member,
+  type RankId,
   type SquadView,
 } from "./types";
 
@@ -43,6 +47,10 @@ type BunchState = {
   you: Member | null;
   squad: SquadView | null;
   sessionStats: SessionStats | null;
+  rankUpTo: RankId | null;
+  clearRankUp: () => void;
+  leaderboardPosition: number | null;
+  leaderboardTotal: number | null;
   goTo: (screen: Screen) => void;
   joinSquad: (name: string, code?: string) => Promise<void>;
   saveMeal: (opts: {
@@ -81,6 +89,10 @@ export function BunchProvider({ children }: { children: ReactNode }) {
   const [you, setYou] = useState<Member | null>(null);
   const [squad, setSquad] = useState<SquadView | null>(null);
   const [sessionStats, setSessionStats] = useState<SessionStats | null>(null);
+  const [leaderboardPosition, setLeaderboardPosition] = useState<number | null>(null);
+  const [leaderboardTotal, setLeaderboardTotal] = useState<number | null>(null);
+  const [rankUpTo, setRankUpTo] = useState<RankId | null>(null);
+  const prevRankIdRef = useRef<RankId | null>(null);
 
   const applyState = useCallback(
     (data: {
@@ -88,12 +100,16 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       you: Member;
       squad: SquadView;
       sessionStats: SessionStats;
+      leaderboardPosition?: number;
+      leaderboardTotal?: number;
     }) => {
       setSessionCode(data.sessionCode);
       setYou(data.you);
       setSquad(data.squad);
       setSessionStats(data.sessionStats);
       setMemberId(data.you.id);
+      if (data.leaderboardPosition !== undefined) setLeaderboardPosition(data.leaderboardPosition);
+      if (data.leaderboardTotal !== undefined) setLeaderboardTotal(data.leaderboardTotal);
       setError(null);
     },
     [],
@@ -160,6 +176,25 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       setScreen("home");
     }
   }, [memberId, screen, sessionStats]);
+
+  // Detect rank-tier upgrades between polls and surface them to the UI.
+  useEffect(() => {
+    if (!squad) {
+      prevRankIdRef.current = null;
+      return;
+    }
+    const newRank = rankForPoints(squad.rankPoints);
+    const prevId = prevRankIdRef.current;
+    if (prevId !== null && prevId !== newRank.id) {
+      const prevPts = RANKS.find((r) => r.id === prevId)?.pointsNeeded ?? 0;
+      if (newRank.pointsNeeded > prevPts) {
+        setRankUpTo(newRank.id);
+      }
+    }
+    prevRankIdRef.current = newRank.id;
+  }, [squad]);
+
+  const clearRankUp = useCallback(() => setRankUpTo(null), []);
 
   const goTo = useCallback((next: Screen) => setScreen(next), []);
 
@@ -336,6 +371,10 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       you,
       squad,
       sessionStats,
+      rankUpTo,
+      clearRankUp,
+      leaderboardPosition,
+      leaderboardTotal,
       goTo,
       joinSquad,
       saveMeal,
@@ -355,6 +394,10 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       you,
       squad,
       sessionStats,
+      rankUpTo,
+      clearRankUp,
+      leaderboardPosition,
+      leaderboardTotal,
       goTo,
       joinSquad,
       saveMeal,

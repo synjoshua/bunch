@@ -10,8 +10,114 @@ import { RankScreen } from "@/components/screens/RankScreen";
 import { RecapScreen } from "@/components/screens/RecapScreen";
 import { WaitingRoomScreen } from "@/components/screens/WaitingRoomScreen";
 import { BunchProvider, useBunch } from "@/lib/bunch-context";
-import { Camera, ChefHat, Gift, Home, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
+import { type RankId } from "@/lib/types";
+import { Camera, ChefHat, Gift, Home, Medal, UserRound } from "lucide-react";
+import { useEffect, type ReactNode } from "react";
+
+const RANK_UP_STYLE: Record<RankId, { face: string; glow: string }> = {
+  bronze: {
+    face: "linear-gradient(145deg, #F0C08A 0%, #CD7F32 50%, #8B5A2B 100%)",
+    glow: "rgba(205, 127, 50, 0.45)",
+  },
+  silver: {
+    face: "linear-gradient(145deg, #F5F7FA 0%, #C0C7D1 50%, #8A93A0 100%)",
+    glow: "rgba(192, 199, 209, 0.5)",
+  },
+  gold: {
+    face: "linear-gradient(145deg, #FFE9A8 0%, #F5C518 45%, #C99700 100%)",
+    glow: "rgba(245, 197, 24, 0.55)",
+  },
+  platinum: {
+    face: "linear-gradient(145deg, #E8F4FF 0%, #A8C5E8 48%, #6E8FB8 100%)",
+    glow: "rgba(168, 197, 232, 0.5)",
+  },
+};
+
+function RankUpOverlay() {
+  const { rankUpTo, clearRankUp, squad, goTo } = useBunch();
+
+  useEffect(() => {
+    if (!rankUpTo) return;
+    const t = window.setTimeout(clearRankUp, 5500);
+    return () => window.clearTimeout(t);
+  }, [rankUpTo, clearRankUp]);
+
+  if (!rankUpTo || !squad) return null;
+
+  const style = RANK_UP_STYLE[rankUpTo];
+  const label = rankUpTo.charAt(0).toUpperCase() + rankUpTo.slice(1);
+  const isGoldPlus = rankUpTo === "gold" || rankUpTo === "platinum";
+
+  return (
+    <div
+      className="absolute inset-0 z-50 flex flex-col items-center justify-center px-5"
+      style={{ background: "rgba(10, 9, 20, 0.82)", backdropFilter: "blur(6px)" }}
+      onClick={clearRankUp}
+    >
+      <div
+        className="animate-rank-up w-full rounded-[32px] p-6 text-center"
+        style={{
+          background: `radial-gradient(ellipse at 50% -5%, ${style.glow}, transparent 60%), linear-gradient(160deg, #2a2544 0%, #1a1830 100%)`,
+          border: "1px solid rgba(255, 255, 255, 0.12)",
+          boxShadow: `0 24px 60px rgba(0, 0, 0, 0.6), 0 0 40px ${style.glow}`,
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="mx-auto flex h-24 w-24 items-center justify-center rounded-full"
+          style={{
+            background: style.face,
+            boxShadow: `0 0 0 3px rgba(255, 255, 255, 0.15), 0 12px 36px ${style.glow}`,
+          }}
+        >
+          <Medal className="h-10 w-10 text-[var(--ink-on-bright)]/80" strokeWidth={2} />
+        </div>
+
+        <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--ink-faint)]">
+          Rank up
+        </p>
+        <h2 className="mt-1 font-display text-5xl leading-none text-[var(--ink)]">
+          {label}
+        </h2>
+        <p className="mt-2 text-sm text-[var(--ink-muted)]">
+          {squad.rankPoints} XP · {squad.name}
+        </p>
+
+        {isGoldPlus ? (
+          <p className="mt-4 rounded-2xl bg-[var(--lime)]/15 px-4 py-2.5 text-sm font-semibold leading-snug text-[var(--lime)]">
+            Gift card unlocked — tap Redeem to claim it
+          </p>
+        ) : (
+          <p className="mt-4 text-sm leading-relaxed text-[var(--ink-muted)]">
+            Share plates and hit protein goals together to keep climbing.
+          </p>
+        )}
+
+        <div className="mt-5 flex gap-2">
+          {isGoldPlus && (
+            <button
+              type="button"
+              className="flex-1 rounded-2xl bg-[var(--lime)] py-3.5 text-sm font-extrabold text-[var(--ink-on-bright)]"
+              onClick={() => {
+                clearRankUp();
+                goTo("rank");
+              }}
+            >
+              Redeem gift card
+            </button>
+          )}
+          <button
+            type="button"
+            className={`${isGoldPlus ? "" : "flex-1 "}rounded-2xl border border-white/15 bg-white/5 px-5 py-3.5 text-sm font-bold text-[var(--ink-muted)]`}
+            onClick={clearRankUp}
+          >
+            {isGoldPlus ? "Later" : "Nice!"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Shell() {
   const { screen, goTo, memberId } = useBunch();
@@ -92,6 +198,7 @@ function Shell() {
           ))}
         </nav>
       ) : null}
+      <RankUpOverlay />
     </div>
   );
 }
