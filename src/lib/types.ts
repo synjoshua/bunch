@@ -123,6 +123,7 @@ export type SquadView = {
 export type LiveSquadCard = {
   id: string;
   name: string;
+  position: number; // 1-based leaderboard rank; 0 while waiting
   memberCount: number;
   memberNames: string[];
   weeklyGoalDays: number;
@@ -130,6 +131,7 @@ export type LiveSquadCard = {
   questCount: number;
   questTarget: number;
   rankLabel: string;
+  rankPoints: number;
   reward: number;
 };
 

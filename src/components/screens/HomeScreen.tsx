@@ -12,7 +12,7 @@ import { ChefHat, Gift, MessageCircle, Send } from "lucide-react";
 import { useState } from "react";
 
 export function HomeScreen() {
-  const { squad, you, sessionCode, sessionStats, goTo, sendChat, loading } =
+  const { squad, you, sessionCode, sessionStats, leaderboardPosition, leaderboardTotal, goTo, sendChat, loading } =
     useBunch();
   const [chatDraft, setChatDraft] = useState("");
 
@@ -54,6 +54,11 @@ export function HomeScreen() {
             <p className="font-display text-xl leading-none text-[var(--ink)]">
               {squad.name}
             </p>
+            {sessionStats?.demoStarted && leaderboardTotal !== null && leaderboardTotal > 1 && leaderboardPosition !== null && (
+              <p className="mt-0.5 text-[11px] font-bold text-[var(--ink-faint)]">
+                #{leaderboardPosition} of {leaderboardTotal} bunches
+              </p>
+            )}
           </div>
         </div>
         <span className="xp-chip">{squad.rankPoints} XP</span>

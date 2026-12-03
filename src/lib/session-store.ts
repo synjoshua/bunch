@@ -376,6 +376,16 @@ export function getMemberState(sessionCode: string, memberId: string) {
   const humanCount = Object.keys(session.members).length;
   const squadCount = Object.keys(session.squads).length;
 
+  const sortedSquadIds = Object.values(session.squads)
+    .sort(
+      (a, b) =>
+        (b.rankPoints - a.rankPoints) ||
+        ((b.weeklyProgress ?? 0) - (a.weeklyProgress ?? 0)),
+    )
+    .map((s) => s.id);
+  const leaderboardPosition = sortedSquadIds.indexOf(squad.id) + 1;
+  const leaderboardTotal = sortedSquadIds.length;
+
   return {
     sessionCode: session.code,
     you: member,
@@ -386,6 +396,8 @@ export function getMemberState(sessionCode: string, memberId: string) {
       capacityHint: `Bunches of ${SQUAD_SIZE} · up to ~${SQUAD_MAX}`,
       demoStarted: isDemoStarted(session),
     },
+    leaderboardPosition,
+    leaderboardTotal,
   };
 }
 
@@ -847,8 +859,17 @@ export function getLiveBoard(sessionCode: string): {
   squads: LiveSquadCard[];
 } {
   const session = ensureSession(sessionCode);
-  const squads = Object.values(session.squads)
-    .map((squad) => {
+  const demoStarted = isDemoStarted(session);
+
+  // Sort raw squads before mapping so position indices are correct.
+  const sortedRaw = Object.values(session.squads).sort((a, b) =>
+    demoStarted
+      ? (b.rankPoints - a.rankPoints) ||
+        ((b.weeklyProgress ?? 0) - (a.weeklyProgress ?? 0))
+      : b.memberIds.length - a.memberIds.length,
+  );
+
+  const squads = sortedRaw.map((squad, idx) => {
       const members = squad.memberIds
         .map((id) => session.members[id])
         .filter(Boolean);
@@ -862,6 +883,7 @@ export function getLiveBoard(sessionCode: string): {
       return {
         id: squad.id,
         name: squad.name,
+        position: demoStarted ? idx + 1 : 0,
         memberCount: members.length,
         memberNames: [
           ...humans.map((m) => m.name),
@@ -872,14 +894,10 @@ export function getLiveBoard(sessionCode: string): {
         questCount: squad.mealIdeas.length,
         questTarget: QUEST_TARGET,
         rankLabel: rank.label,
+        rankPoints: squad.rankPoints,
         reward: rank.reward,
       } satisfies LiveSquadCard;
-    })
-    .sort((a, b) =>
-      isDemoStarted(session)
-        ? b.weeklyGoalDays - a.weeklyGoalDays
-        : b.memberCount - a.memberCount,
-    );
+    });
 
   const humans = Object.values(session.members).filter((m) => !m.isBot);
   const bots = Object.values(session.members).filter((m) => m.isBot);
@@ -892,7 +910,7 @@ export function getLiveBoard(sessionCode: string): {
     realHumanCount: humans.length,
     demoSeatCount: bots.length,
     squadCount: squads.length,
-    demoStarted: isDemoStarted(session),
+    demoStarted,
     seatsFilled: seated,
     seatsTarget,
     squads,

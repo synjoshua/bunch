@@ -3,7 +3,7 @@
 import { ProgressBar } from "@/components/ui";
 import { DEFAULT_SESSION_CODE, SQUAD_SIZE, type LiveSquadCard } from "@/lib/types";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type LiveBoard = {
   sessionCode: string;
@@ -21,6 +21,9 @@ export default function LivePage() {
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [filling, setFilling] = useState(false);
+  const [rankedUp, setRankedUp] = useState<Map<string, string>>(new Map());
+  const prevRankLabels = useRef<Map<string, string>>(new Map());
+  const rankUpTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   useEffect(() => {
     let cancelled = false;
@@ -48,6 +51,34 @@ export default function LivePage() {
       window.clearInterval(id);
     };
   }, [code]);
+
+  // Detect squad rank-tier upgrades between polls.
+  useEffect(() => {
+    if (!board) return;
+    const rankOrder: Record<string, number> = { Bronze: 0, Silver: 1, Gold: 2, Platinum: 3 };
+    for (const squad of board.squads) {
+      const prev = prevRankLabels.current.get(squad.id);
+      if (prev !== undefined && prev !== squad.rankLabel) {
+        if ((rankOrder[squad.rankLabel] ?? -1) > (rankOrder[prev] ?? -1)) {
+          setRankedUp((m) => new Map(m).set(squad.id, squad.rankLabel));
+          const existing = rankUpTimers.current.get(squad.id);
+          if (existing) clearTimeout(existing);
+          const t = setTimeout(() => {
+            setRankedUp((m) => { const n = new Map(m); n.delete(squad.id); return n; });
+            rankUpTimers.current.delete(squad.id);
+          }, 8000);
+          rankUpTimers.current.set(squad.id, t);
+        }
+      }
+      prevRankLabels.current.set(squad.id, squad.rankLabel);
+    }
+  }, [board]);
+
+  // Clean up timers on unmount.
+  useEffect(() => {
+    const timers = rankUpTimers.current;
+    return () => { for (const t of timers.values()) clearTimeout(t); };
+  }, []);
 
   const reset = async () => {
     if (!window.confirm(`Reset session ${code}? Everyone will need to rejoin.`)) {
@@ -217,12 +248,35 @@ export default function LivePage() {
             </div>
           ) : (
             board?.squads.map((squad) => (
-              <SquadCard key={squad.id} squad={squad} waiting={waiting} />
+              <SquadCard
+                key={squad.id}
+                squad={squad}
+                waiting={waiting}
+                newRankLabel={rankedUp.get(squad.id)}
+              />
             ))
           )}
         </div>
       </div>
     </main>
+  );
+}
+
+function PositionBadge({ position }: { position: number }) {
+  const styles =
+    position === 1
+      ? "bg-[#F5C518] text-[#17151f]"
+      : position === 2
+        ? "bg-[#C0C7D1] text-[#17151f]"
+        : position === 3
+          ? "bg-[#CD7F32] text-white"
+          : "bg-white/10 text-[var(--ink-muted)]";
+  return (
+    <span
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${styles}`}
+    >
+      {position}
+    </span>
   );
 }
 
@@ -254,9 +308,11 @@ function Stat({
 function SquadCard({
   squad,
   waiting,
+  newRankLabel,
 }: {
   squad: LiveSquadCard;
   waiting: boolean;
+  newRankLabel?: string;
 }) {
   const weekPct = Math.round(
     (squad.weeklyGoalDays / Math.max(1, squad.weeklyGoalTarget)) * 100,
@@ -307,13 +363,30 @@ function SquadCard({
   }
 
   return (
-    <article className="rounded-[28px] border border-[var(--card-border)] bg-[var(--card)] p-5 shadow-[0_12px_40px_rgba(0,0,0,0.28)]">
+    <article
+      className="rounded-[28px] border bg-[var(--card)] p-5 shadow-[0_12px_40px_rgba(0,0,0,0.28)]"
+      style={
+        newRankLabel
+          ? { borderColor: "rgba(223,255,131,0.5)", boxShadow: "0 12px 40px rgba(0,0,0,0.28), 0 0 32px rgba(223,255,131,0.18)" }
+          : undefined
+      }
+    >
+      {newRankLabel && (
+        <div className="mb-4 flex items-center justify-center gap-2 rounded-2xl bg-[var(--lime)] px-3 py-2">
+          <span className="text-sm font-extrabold text-[var(--ink-on-bright)]">
+            ↑ Ranked up to {newRankLabel}!
+          </span>
+        </div>
+      )}
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-display text-2xl text-[var(--ink)]">{squad.name}</h2>
-          <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            {squad.memberCount} members · {squad.rankLabel}
-          </p>
+        <div className="flex items-start gap-2.5">
+          {squad.position > 0 && <PositionBadge position={squad.position} />}
+          <div>
+            <h2 className="font-display text-2xl text-[var(--ink)]">{squad.name}</h2>
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
+              {squad.memberCount} members · {squad.rankLabel} · {squad.rankPoints} XP
+            </p>
+          </div>
         </div>
         <span className="rounded-full bg-[var(--lime)] px-2.5 py-1 text-xs font-bold text-[var(--ink-on-bright)]">
           {weekPct}%
