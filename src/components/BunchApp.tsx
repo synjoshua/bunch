@@ -32,6 +32,14 @@ const RANK_UP_STYLE: Record<RankId, { face: string; glow: string }> = {
     face: "linear-gradient(145deg, #E8F4FF 0%, #A8C5E8 48%, #6E8FB8 100%)",
     glow: "rgba(168, 197, 232, 0.5)",
   },
+  diamond: {
+    face: "linear-gradient(145deg, #DDEFFF 0%, #7EC8E3 45%, #2A9FD8 100%)",
+    glow: "rgba(74, 173, 224, 0.55)",
+  },
+  master: {
+    face: "linear-gradient(145deg, #F3E8FF 0%, #A78BFA 45%, #7C3AED 100%)",
+    glow: "rgba(167, 139, 250, 0.55)",
+  },
 };
 
 function RankUpOverlay() {

@@ -13,12 +13,18 @@
   --peach: #ffb9a6;
   --teal: #7ef0d8;
 
-  --mist: #100f18;
-  --mist-deep: #0b0a12;
-  --surface: #1a1830;
+  /* Warmer charcoal-purple backgrounds */
+  --mist: #201d2b;
+  --mist-deep: #17141f;
+  --surface: #2c2642;
   --ink-muted: #cbc7e0;
-  --ink-faint: #b3afc9;
-  --line: #3d3958;
+  --ink-faint: #9e9ab8;
+  --line: #4a4365;
+
+  /* Soft accent palette */
+  --lavender-soft: #e9e0fa;
+  --peach-soft: #f4d6b5;
+  --pink-soft: #e5bbcd;
 
   --leaf: var(--ralli);
   --leaf-deep: #c8c2ff;
@@ -38,12 +44,12 @@
 
   --background: var(--mist);
   --foreground: var(--ink);
-  --card: #241f3e;
-  --card-solid: #241f3e;
-  --card-border: rgba(255, 255, 255, 0.1);
+  --card: #342e50;
+  --card-solid: #342e50;
+  --card-border: rgba(255, 255, 255, 0.09);
   --bubble-me: #5b50e8;
   --bubble-them: #2c2944;
-  --glass: #1e1b34;
+  --glass: #2c2642;
 }
 
 html,
@@ -53,7 +59,7 @@ body {
 
 body {
   color: var(--foreground);
-  background: #100f18;
+  background: #201d2b;
   font-family: var(--font-body), system-ui, sans-serif;
 }
 
@@ -99,7 +105,7 @@ body {
   height: min(84dvh, 820px);
   border-radius: 40px;
   overflow: hidden;
-  background: linear-gradient(180deg, #1c1728 0%, #14121f 55%, #0e0d16 100%);
+  background: linear-gradient(180deg, #2e2848 0%, #201d2b 55%, #17141f 100%);
   box-shadow:
     0 40px 90px rgba(0, 0, 0, 0.55),
     0 0 0 1px rgba(255, 255, 255, 0.08),
@@ -135,7 +141,7 @@ body {
   border-radius: 0;
   border: none;
   border-top: 1px solid var(--line);
-  background: #0e0d16;
+  background: #17141f;
   backdrop-filter: blur(12px);
 }
 
@@ -354,7 +360,7 @@ body {
 }
 
 .live-stage {
-  background: #100f18;
+  background: #201d2b;
 }
 
 .glass-card {

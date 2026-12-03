@@ -21,6 +21,7 @@ export function LogMealScreen() {
   const { goTo, saveMeal, you, loading } = useBunch();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState("");
+  const [caption, setCaption] = useState("");
   const [protein, setProtein] = useState(30);
   const [carbs, setCarbs] = useState(0);
   const [fat, setFat] = useState(0);
@@ -32,6 +33,7 @@ export function LogMealScreen() {
   const [analyzing, setAnalyzing] = useState(false);
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [aiSource, setAiSource] = useState<"ai" | "demo" | null>(null);
+  const [aiEstimate, setAiEstimate] = useState<number | null>(null);
 
   if (!you) return null;
 
@@ -39,6 +41,9 @@ export function LogMealScreen() {
   const willComplete =
     !you.goalDayComplete && projected >= you.proteinTarget;
   const shareLocked = you.sharedQuestToday;
+  // Flag when protein is 60%+ above AI estimate (plausibility check)
+  const plausibilityWarning =
+    aiSource === "ai" && aiEstimate !== null && protein > aiEstimate * 1.6;
 
   const applyMacros = (macros: Macros) => {
     setName(macros.name);
@@ -48,6 +53,7 @@ export function LogMealScreen() {
     setCalories(macros.calories);
     setAiNote(macros.note);
     setAiSource(macros.source);
+    setAiEstimate(macros.protein);
   };
 
   const analyzePhoto = async (dataUrl: string) => {
@@ -88,7 +94,7 @@ export function LogMealScreen() {
     <div className="px-5 pb-10 pt-6 animate-rise">
       <ScreenHeader
         title="Log your meal"
-        subtitle="1) Add a food photo  2) AI fills macros  3) Save to your goal"
+        subtitle="Any meal counts — burgers, salads, snacks, all of it."
         onBack={() => goTo("home")}
       />
 
@@ -184,6 +190,19 @@ export function LogMealScreen() {
             />
           </label>
 
+          <label className="block">
+            <span className="text-xs font-semibold text-[var(--ink-faint)]">
+              Caption <span className="font-normal text-[var(--ink-faint)]">(optional)</span>
+            </span>
+            <input
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder="Say something about this meal…"
+              maxLength={140}
+              className="mt-1.5 w-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-3 text-sm outline-none focus:border-[var(--leaf)]"
+            />
+          </label>
+
           {(carbs > 0 || fat > 0 || calories > 0) && (
             <div className="grid grid-cols-3 gap-2">
               <MacroChip label="Carbs" value={`${carbs}g`} />
@@ -217,6 +236,19 @@ export function LogMealScreen() {
               <span>5g</span>
               <span>80g</span>
             </div>
+            {plausibilityWarning && (
+              <div className="mt-2 rounded-2xl border border-[var(--peach)]/60 bg-[var(--coral-soft)] px-3 py-2.5 text-xs text-[var(--peach)]">
+                <span className="font-bold">Double-check portion size —</span> that&apos;s about{" "}
+                {protein - (aiEstimate ?? 0)}g more than our estimate. Want to confirm ingredients?{" "}
+                <button
+                  type="button"
+                  className="font-bold underline underline-offset-2"
+                  onClick={() => aiEstimate && setProtein(aiEstimate)}
+                >
+                  Reset to estimate
+                </button>
+              </div>
+            )}
             <p className="mt-2 text-xs text-[var(--ink-muted)]">
               After save:{" "}
               {Math.min(projected, you.proteinTarget + 40)}g / {you.proteinTarget}g

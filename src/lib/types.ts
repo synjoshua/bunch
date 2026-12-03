@@ -1,4 +1,4 @@
-export type RankId = "bronze" | "silver" | "gold" | "platinum";
+export type RankId = "bronze" | "silver" | "gold" | "platinum" | "diamond" | "master";
 
 export type RankInfo = {
   id: RankId;
@@ -31,6 +31,7 @@ export type ChatMessage = {
   /** Meal photo (data URL or remote) when kind === "meal" */
   image?: string;
   mealTitle?: string;
+  caption?: string;
   protein?: number;
   carbs?: number;
   fat?: number;
@@ -136,14 +137,16 @@ export type LiveSquadCard = {
 };
 
 export const RANKS: RankInfo[] = [
-  { id: "bronze", label: "Bronze", reward: 0, pointsNeeded: 0 },
-  { id: "silver", label: "Silver", reward: 0, pointsNeeded: 8 },
-  { id: "gold", label: "Gold", reward: 10, pointsNeeded: 16 },
-  { id: "platinum", label: "Platinum", reward: 15, pointsNeeded: 28 },
+  { id: "bronze",   label: "Bronze",   reward: 1,  pointsNeeded: 0  },
+  { id: "silver",   label: "Silver",   reward: 2,  pointsNeeded: 8  },
+  { id: "gold",     label: "Gold",     reward: 3,  pointsNeeded: 16 },
+  { id: "platinum", label: "Platinum", reward: 5,  pointsNeeded: 28 },
+  { id: "diamond",  label: "Diamond",  reward: 8,  pointsNeeded: 44 },
+  { id: "master",   label: "Master",   reward: 12, pointsNeeded: 64 },
 ];
 
-/** Gift card unlocked at Gold when the bunch shares + hits goals together */
-export const GOLD_GIFT_AMOUNT = 10;
+/** Legacy alias — use rank.reward directly instead */
+export const GOLD_GIFT_AMOUNT = 3;
 
 export const QUEST_TARGET = 12;
 export const GOAL_DAYS_PER_PERSON = 5;

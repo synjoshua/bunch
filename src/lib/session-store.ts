@@ -6,7 +6,6 @@ import {
   DEFAULT_PROTEIN_TARGET,
   DEFAULT_SESSION_CODE,
   GOAL_DAYS_PER_PERSON,
-  GOLD_GIFT_AMOUNT,
   QUEST_TARGET,
   SAMPLE_MEALS,
   SQUAD_MAX,
@@ -103,10 +102,10 @@ function nextSquadName(session: Session) {
 }
 
 function weeklyTargetFor(squad: Squad, session: Session) {
-  const members = squad.memberIds
+  const humans = squad.memberIds
     .map((id) => session.members[id])
-    .filter(Boolean);
-  return members.reduce((sum, m) => sum + m.goalDaysPlanned, 0);
+    .filter((m): m is Member => Boolean(m && !m.isBot));
+  return Math.max(1, humans.reduce((sum, m) => sum + m.goalDaysPlanned, 0));
 }
 
 function weeklyDoneFor(squad: Squad, session: Session) {
@@ -338,11 +337,7 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     name: squad.name,
     members,
     weeklyGoalDays: tableProgressFor(squad, session),
-    weeklyGoalTarget: Math.max(
-      weeklyTargetFor(squad, session),
-      humans.length * GOAL_DAYS_PER_PERSON,
-      1,
-    ),
+    weeklyGoalTarget: weeklyTargetFor(squad, session),
     mealIdeas: [...squad.mealIdeas].sort((a, b) => b.createdAt - a.createdAt),
     messages: [...ensureMessages(squad)].sort((a, b) => a.createdAt - b.createdAt),
     questTarget: QUEST_TARGET,
@@ -354,10 +349,10 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     goalsHitToday,
     sharedToday,
     humanCount: humans.length,
-    canRedeemGift: rank.id === "gold" || rank.id === "platinum",
+    canRedeemGift: rank.reward > 0,
     giftRedeemed: Boolean(squad.giftRedeemed),
     giftCode: squad.giftCode ?? null,
-    giftAmount: rank.id === "platinum" ? 15 : GOLD_GIFT_AMOUNT,
+    giftAmount: rank.reward,
   };
 }
 
@@ -556,14 +551,14 @@ export function redeemGiftCard(sessionCode: string, memberId: string) {
   if (!squad) throw new Error("Bunch not found.");
 
   const rank = rankForPoints(squad.rankPoints);
-  if (rank.id !== "gold" && rank.id !== "platinum") {
-    throw new Error("Reach Gold rank to redeem your gift card.");
+  if (rank.reward === 0) {
+    throw new Error("Reach Silver rank or higher to redeem a gift card.");
   }
   if (squad.giftRedeemed && squad.giftCode) {
     return getMemberState(session.code, memberId);
   }
 
-  const amount = rank.id === "platinum" ? 15 : GOLD_GIFT_AMOUNT;
+  const amount = rank.reward;
   const code = `BUNCH-${rank.label.toUpperCase()}-${Math.random()
     .toString(36)
     .slice(2, 6)
@@ -947,4 +942,270 @@ export function resetSession(sessionCode: string) {
   };
   saveStore(store);
   return { ok: true, sessionCode: key };
+}
+
+// ─── Scenario Seeding ──────────────────────────────────────────────────────
+
+type ScenarioResult = {
+  ok: boolean;
+  sessionCode: string;
+  scenario: string;
+  instructions: string;
+};
+
+function addDemoBot(
+  session: Session,
+  squad: Squad,
+  name: string,
+  opts: {
+    protein: number;
+    goalDone: boolean;
+    shared: boolean;
+    goalDaysDone: number;
+    colorIdx: number;
+  },
+): Member {
+  const bot: Member = {
+    id: randomUUID(),
+    name,
+    short: initials(name),
+    color: AVATAR_COLORS[opts.colorIdx % AVATAR_COLORS.length],
+    squadId: squad.id,
+    isBot: true,
+    proteinTarget: DEFAULT_PROTEIN_TARGET,
+    personalProtein: opts.protein,
+    goalDayComplete: opts.goalDone,
+    goalDaysDone: opts.goalDaysDone,
+    goalDaysPlanned: GOAL_DAYS_PER_PERSON,
+    sharedQuestToday: opts.shared,
+    mealLogged: opts.protein > 50,
+    weeksParticipated: 2,
+    joinedAt: Date.now(),
+    lastSeenAt: Date.now(),
+  };
+  session.members[bot.id] = bot;
+  squad.memberIds.push(bot.id);
+  return bot;
+}
+
+/** Scenario A — Active bunch at Silver rank, meals in feed, 4 bots + open seat for participant. */
+function seedScenarioA(session: Session): ScenarioResult {
+  const squad = createSquad(session);
+  squad.rankPoints = 10; // Silver
+  squad.weeklyProgress = 7;
+  squad.open = true; // participant joins here
+
+  const bots = [
+    { name: "Maya", protein: 128, goalDone: true,  shared: true,  goalDaysDone: 3 },
+    { name: "Leo",  protein: 95,  goalDone: false, shared: true,  goalDaysDone: 2 },
+    { name: "Sam",  protein: 80,  goalDone: false, shared: false, goalDaysDone: 2 },
+  ];
+  bots.forEach((b, i) => addDemoBot(session, squad, b.name, { ...b, colorIdx: i + 1 }));
+
+  // Seed meal posts in chat
+  SAMPLE_MEALS.slice(0, 3).forEach((meal, i) => {
+    const bot = session.members[squad.memberIds[i]];
+    if (!bot) return;
+    pushMessage(squad, {
+      authorId: bot.id,
+      authorName: bot.name,
+      authorShort: bot.short,
+      authorColor: bot.color,
+      text: `Logged ${meal.name} · +${meal.protein}g protein`,
+      kind: "meal",
+      image: meal.image,
+      mealTitle: meal.name,
+      protein: meal.protein,
+      createdAt: Date.now() - (3 - i) * 900_000,
+    });
+    if (i < 2) {
+      squad.mealIdeas.push({
+        id: randomUUID(),
+        authorId: bot.id,
+        authorName: bot.name,
+        title: meal.name,
+        protein: meal.protein,
+        tip: meal.tip,
+        image: meal.image,
+        dayLabel: ["Mon", "Tue", "Wed"][i],
+        createdAt: Date.now() - (3 - i) * 900_000,
+      });
+    }
+  });
+
+  // Bot chat
+  const maya = session.members[squad.memberIds[0]];
+  if (maya) {
+    pushMessage(squad, {
+      authorId: maya.id,
+      authorName: maya.name,
+      authorShort: maya.short,
+      authorColor: maya.color,
+      text: "Food's better with friends 🍜 Who's logging tonight?",
+      kind: "chat",
+      createdAt: Date.now() - 180_000,
+    });
+  }
+
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "A",
+    instructions: `Tell participants to join with code "${session.code}". Demo shows an active Silver-rank bunch with 3 teammates and meals in the feed. One open seat for the participant.`,
+  };
+}
+
+/** Scenario D — Close competition: bunch at 14 XP, opponent at 16, one meal = rank-up. */
+function seedScenarioD(session: Session): ScenarioResult {
+  // Squad 1: participant joins here (14 XP — need 2 more for Gold)
+  const ourSquad = createSquad(session);
+  ourSquad.name = "Plate Patrol";
+  ourSquad.rankPoints = 14;
+  ourSquad.weeklyProgress = 9;
+  ourSquad.open = true;
+
+  const ourBots = [
+    { name: "Maya", protein: 125, goalDone: true,  shared: true,  goalDaysDone: 4 },
+    { name: "Leo",  protein: 110, goalDone: false, shared: true,  goalDaysDone: 3 },
+  ];
+  ourBots.forEach((b, i) => addDemoBot(session, ourSquad, b.name, { ...b, colorIdx: i + 1 }));
+
+  // Seed their recent meal post
+  const maya = session.members[ourSquad.memberIds[0]];
+  if (maya) {
+    const meal = SAMPLE_MEALS[0];
+    pushMessage(ourSquad, {
+      authorId: maya.id,
+      authorName: maya.name,
+      authorShort: maya.short,
+      authorColor: maya.color,
+      text: `Logged ${meal.name} — we're 2 XP from Gold!`,
+      kind: "meal",
+      image: meal.image,
+      mealTitle: meal.name,
+      protein: meal.protein,
+      createdAt: Date.now() - 600_000,
+    });
+  }
+
+  // Squad 2: opponent at Gold (16 XP)
+  const oppSquad = createSquad(session);
+  oppSquad.name = "Goal Bunch";
+  oppSquad.rankPoints = 16;
+  oppSquad.weeklyProgress = 11;
+  oppSquad.open = false;
+
+  ["Jordan", "Avery", "Riley", "Casey"].forEach((name, i) => {
+    addDemoBot(session, oppSquad, name, {
+      protein: 120 + i * 5,
+      goalDone: true,
+      shared: true,
+      goalDaysDone: 4,
+      colorIdx: i + 2,
+    });
+  });
+
+  session.demoStarted = true;
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "D",
+    instructions: `Tell participants to join code "${session.code}". Your bunch (Plate Patrol, 14 XP) is trailing Goal Bunch (16 XP). Log a meal and share it — completing your goal earns +2 XP and hitting 16 triggers a Gold rank-up!`,
+  };
+}
+
+/** Scenario E — Rank promotion ready: bunch at 15 XP, one share away from Gold. */
+function seedScenarioE(session: Session): ScenarioResult {
+  const squad = createSquad(session);
+  squad.name = "Rank Raisers";
+  squad.rankPoints = 15;
+  squad.weeklyProgress = 10;
+  squad.open = true;
+
+  const eBots = [
+    { name: "Harper", protein: 130, goalDone: true, shared: true,  goalDaysDone: 4 },
+    { name: "Reese",  protein: 120, goalDone: true, shared: false, goalDaysDone: 3 },
+  ];
+  eBots.forEach((b, i) => addDemoBot(session, squad, b.name, { ...b, colorIdx: i + 1 }));
+
+  SAMPLE_MEALS.slice(0, 2).forEach((meal, i) => {
+    const bot = session.members[squad.memberIds[i]];
+    if (!bot) return;
+    pushMessage(squad, {
+      authorId: bot.id, authorName: bot.name, authorShort: bot.short, authorColor: bot.color,
+      text: `${meal.name} logged — almost Gold!`,
+      kind: "meal", image: meal.image, mealTitle: meal.name, protein: meal.protein,
+      createdAt: Date.now() - (i + 1) * 600_000,
+    });
+  });
+
+  session.demoStarted = true;
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "E",
+    instructions: `Participants join code "${session.code}". Bunch is at 15 XP (Silver). Log a meal and share it — the +2 XP from completing your goal will push the squad to 17 XP (Gold) and trigger the rank-up overlay.`,
+  };
+}
+
+/** Scenario F — Inactive teammates: 2 of 4 bots have stopped logging. */
+function seedScenarioF(session: Session): ScenarioResult {
+  const squad = createSquad(session);
+  squad.name = "Fuel Friends";
+  squad.rankPoints = 10;
+  squad.weeklyProgress = 4;
+  squad.open = true;
+
+  const fBots = [
+    { name: "Morgan", protein: 115, goalDone: true,  shared: true,  goalDaysDone: 3 },
+    { name: "Skyler", protein: 40,  goalDone: false, shared: false, goalDaysDone: 0 },
+    { name: "Drew",   protein: 20,  goalDone: false, shared: false, goalDaysDone: 0 },
+  ];
+  fBots.forEach((b, i) => addDemoBot(session, squad, b.name, { ...b, colorIdx: i + 1 }));
+
+  const morgan = session.members[squad.memberIds[0]];
+  if (morgan) {
+    pushMessage(squad, {
+      authorId: morgan.id, authorName: morgan.name, authorShort: morgan.short, authorColor: morgan.color,
+      text: "Still logging over here — anyone else around this week?",
+      kind: "chat",
+      createdAt: Date.now() - 300_000,
+    });
+  }
+
+  session.demoStarted = true;
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "F",
+    instructions: `Participants join code "${session.code}". 2 of 3 bot teammates have stopped logging. Shows the inactive-teammate experience — weekly target is based only on active humans, keeping your progress fair.`,
+  };
+}
+
+export function seedScenario(scenarioId: string, sessionCode: string): ScenarioResult {
+  resetSession(sessionCode);
+  const store = loadStore();
+  const key = normalizeCode(sessionCode);
+  const session = store.sessions[key];
+  if (!session) throw new Error("Session init failed");
+  session.demoStarted = false;
+
+  switch (scenarioId) {
+    case "A": return seedScenarioA(session);
+    case "D": return seedScenarioD(session);
+    case "E": return seedScenarioE(session);
+    case "F": return seedScenarioF(session);
+    default:
+      touch(session);
+      return {
+        ok: true,
+        sessionCode: key,
+        scenario: scenarioId,
+        instructions: `Session "${key}" reset. Scenario "${scenarioId}" is not yet seeded — participants join fresh.`,
+      };
+  }
 }

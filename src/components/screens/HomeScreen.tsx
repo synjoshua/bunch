@@ -2,9 +2,18 @@
 
 import { Avatar, Button, ProgressBar } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
-import { nextRank, rankForPoints } from "@/lib/types";
-import { Camera, CheckCircle2, MessageCircle, Send } from "lucide-react";
+import { FOOD_SHOTS, nextRank, rankForPoints, type RankId } from "@/lib/types";
+import { Camera, CheckCircle2, ChevronRight, MessageCircle, Send } from "lucide-react";
 import { useState } from "react";
+
+const RANK_BADGE: Record<RankId, { bg: string; color: string }> = {
+  bronze:   { bg: "linear-gradient(135deg,#F0C08A,#CD7F32)", color: "#17151f" },
+  silver:   { bg: "linear-gradient(135deg,#E8ECF0,#9BA8B4)", color: "#17151f" },
+  gold:     { bg: "linear-gradient(135deg,#FFE9A8,#E8A820)", color: "#17151f" },
+  platinum: { bg: "linear-gradient(135deg,#E8F4FF,#7CB5D8)", color: "#17151f" },
+  diamond:  { bg: "linear-gradient(135deg,#DDEFFF,#4AADE0)", color: "#17151f" },
+  master:   { bg: "linear-gradient(135deg,#E9D5FF,#8B5CF6)", color: "#fff" },
+};
 
 export function HomeScreen() {
   const {
@@ -25,24 +34,26 @@ export function HomeScreen() {
   const rank = rankForPoints(squad.rankPoints);
   const upcoming = nextRank(squad.rankPoints);
   const people = squad.members.filter((m) => !m.isBot);
+  const firstName = you.name.split(" ")[0];
+  const proteinRemaining = Math.max(0, you.proteinTarget - you.personalProtein);
   const weekPct = Math.round(
     (squad.weeklyGoalDays / Math.max(1, squad.weeklyGoalTarget)) * 100,
   );
-  const proteinRemaining = Math.max(0, you.proteinTarget - you.personalProtein);
   const showLeaderboard =
     sessionStats?.demoStarted &&
     leaderboardTotal !== null &&
     leaderboardTotal > 1 &&
     leaderboardPosition !== null;
 
-  // Social feed: meal posts from teammates, most recent first
+  // Photo-first social feed: meal posts from teammates with images
   const mealPosts = [...squad.messages]
-    .filter((m) => m.kind === "meal" && m.authorId !== you.id)
-    .slice(-4)
+    .filter((m) => m.kind === "meal" && m.authorId !== you.id && m.image)
+    .slice(-6)
     .reverse();
 
-  // Teammates who hit their goal (not you, deduplicate from feed below)
-  const goalCompletions = people.filter((m) => !m.isYou && m.goalDayComplete);
+  const lastChatMsg = [...squad.messages]
+    .filter((m) => m.kind !== "system")
+    .at(-1);
 
   const handleSend = async () => {
     const text = chatDraft.trim();
@@ -52,144 +63,76 @@ export function HomeScreen() {
     goTo("chat");
   };
 
-  const lastChatMsg = [...squad.messages]
-    .filter((m) => m.kind !== "system")
-    .at(-1);
+  const badge = RANK_BADGE[rank.id];
 
   return (
-    <div className="animate-rise">
+    <div className="animate-rise pb-6">
 
       {/* ── HEADER ─────────────────────────────────────────────── */}
-      <div className="px-4 pb-4 pt-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 className="font-display text-[1.65rem] leading-tight text-[var(--ink)]">
-              {squad.name}
-            </h1>
-            <div className="mt-2 flex items-center gap-2">
-              <div className="flex -space-x-1.5">
-                {people.slice(0, 4).map((m) => (
-                  <div
-                    key={m.id}
-                    title={m.name}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold text-white ring-[1.5px] ring-[#14121f]"
-                    style={{ backgroundColor: m.color }}
-                  >
-                    {m.short}
-                  </div>
-                ))}
-              </div>
-              <span className="text-xs text-[var(--ink-faint)]">
-                {people.length} {people.length === 1 ? "member" : "members"}
-                {showLeaderboard ? (
-                  <>
-                    {" · "}
-                    <button
-                      type="button"
-                      onClick={() => goTo("leaderboard")}
-                      className="font-semibold text-[var(--ralli)]"
-                    >
-                      #{leaderboardPosition} of {leaderboardTotal}
-                    </button>
-                  </>
-                ) : null}
-              </span>
-            </div>
-          </div>
+      <div className="flex items-center justify-between px-4 pb-3 pt-5">
+        <div>
+          <p className="text-xs text-[var(--ink-faint)]">
+            {sessionStats?.demoStarted ? "Demo is live" : "Waiting for demo to start"}
+          </p>
+          <h1 className="font-display text-[1.65rem] leading-tight text-[var(--ink)]">
+            Hey, {firstName}.
+          </h1>
+        </div>
+        <button type="button" onClick={() => goTo("profile")} className="shrink-0">
+          <Avatar short={you.short} color={you.color} size="md" />
+        </button>
+      </div>
 
-          <div className="flex shrink-0 flex-col items-end gap-2">
-            <button
-              type="button"
-              onClick={() => goTo("rank")}
-              className="rounded-[var(--radius-sm)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-muted)] leading-none"
-            >
-              {squad.rankPoints} XP · {rank.label}
-            </button>
-            <div className="flex items-center gap-1.5">
-              <Avatar short={you.short} color={you.color} size="sm" />
-              <span className="text-xs text-[var(--ink-faint)]">{you.name}</span>
+      {/* ── MEAL HERO ──────────────────────────────────────────── */}
+      <div className="px-4 pb-4">
+        <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--surface)]">
+          <div className="flex min-h-[148px] items-stretch">
+            <div className="flex flex-1 flex-col justify-between p-5">
+              <div>
+                <h2 className="font-display text-[1.5rem] leading-[1.1] text-[var(--ink)]">
+                  What&apos;s on<br />your plate?
+                </h2>
+                <p className="mt-1.5 text-xs text-[var(--ink-muted)]">
+                  Anything goes.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => goTo("log")}
+                className="mt-4 inline-flex items-center gap-1.5 self-start rounded-full px-4 py-2 text-sm font-extrabold"
+                style={{ background: "var(--lime)", color: "#17151f" }}
+              >
+                <Camera className="h-3.5 w-3.5" strokeWidth={2.5} />
+                {you.mealLogged ? "Log another" : "Log a meal"}
+              </button>
+            </div>
+            {/* Food photo collage */}
+            <div className="flex w-[118px] flex-col gap-0.5 p-0.5 pl-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={FOOD_SHOTS[0]}
+                alt=""
+                className="w-full flex-1 object-cover"
+                style={{ borderRadius: "0 20px 0 0" }}
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={FOOD_SHOTS[2]}
+                alt=""
+                className="w-full flex-1 object-cover"
+                style={{ borderRadius: "0 0 20px 0" }}
+              />
             </div>
           </div>
         </div>
       </div>
 
-      <div className="border-t border-[var(--line)]" />
-
-      {/* ── WEEKLY BUNCH PROGRESS ──────────────────────────────── */}
-      <div className="px-4 py-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-sm font-semibold text-[var(--ink)]">Weekly goal</p>
-          <button
-            type="button"
-            onClick={() => goTo("leaderboard")}
-            className="text-xs text-[var(--ink-faint)]"
-          >
-            {squad.weeklyGoalDays} of {squad.weeklyGoalTarget}{" "}
-            {squad.weeklyGoalTarget === 1 ? "goal" : "goals"} hit
-          </button>
-        </div>
-
-        <div className="mt-2.5">
-          <ProgressBar
-            value={squad.weeklyGoalDays}
-            max={Math.max(1, squad.weeklyGoalTarget)}
-            striped
-          />
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--ink-faint)]">
-            <span>{weekPct}% complete</span>
-            {upcoming && (
-              <span>
-                {Math.max(0, upcoming.pointsNeeded - squad.rankPoints)} XP to{" "}
-                {upcoming.label}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Per-member contribution rows */}
-        <div className="mt-3 space-y-2.5">
-          {people.map((m) => (
-            <div key={m.id} className="flex items-center gap-2.5">
-              <div className="relative shrink-0">
-                <div
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold text-white"
-                  style={{ backgroundColor: m.color }}
-                >
-                  {m.short}
-                </div>
-                {m.goalDayComplete && (
-                  <CheckCircle2
-                    className="absolute -bottom-0.5 -right-0.5 h-3 w-3 text-[var(--lime)]"
-                    strokeWidth={2.5}
-                    style={{ background: "#14121f", borderRadius: "50%" }}
-                  />
-                )}
-              </div>
-              <span className="w-16 shrink-0 truncate text-xs text-[var(--ink-muted)]">
-                {m.isYou ? "You" : m.name}
-              </span>
-              <div className="min-w-0 flex-1">
-                <ProgressBar
-                  value={m.personalProtein}
-                  max={Math.max(1, m.proteinTarget)}
-                  tone="amber"
-                />
-              </div>
-              <span className="w-16 shrink-0 text-right text-[11px] tabular-nums text-[var(--ink-faint)]">
-                {m.personalProtein}
-                <span className="text-[var(--line)]">/{m.proteinTarget}g</span>
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="border-t border-[var(--line)]" />
-
-      {/* ── PERSONAL NUTRITION ─────────────────────────────────── */}
-      <div className="px-4 py-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-sm font-semibold text-[var(--ink)]">Your protein today</p>
+      {/* ── PERSONAL PROGRESS ──────────────────────────────────── */}
+      <div className="px-4 pb-4">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-[var(--ink)]">
+            Today&apos;s protein
+          </p>
           {you.goalDayComplete ? (
             <span className="flex items-center gap-1 text-xs font-semibold text-[var(--lime)]">
               <CheckCircle2 className="h-3 w-3" strokeWidth={2.5} />
@@ -201,114 +144,158 @@ export function HomeScreen() {
             </span>
           )}
         </div>
-
-        <div className="mt-2.5">
-          <ProgressBar
-            value={you.personalProtein}
-            max={Math.max(1, you.proteinTarget)}
-            tone="amber"
-          />
-          <div className="mt-1.5 flex justify-between text-[11px] text-[var(--ink-faint)]">
-            <span>{you.personalProtein}g logged</span>
-            <span>{you.proteinTarget}g target</span>
-          </div>
+        <ProgressBar
+          value={you.personalProtein}
+          max={Math.max(1, you.proteinTarget)}
+          tone="amber"
+        />
+        <div className="mt-1.5 flex justify-between text-[11px] text-[var(--ink-faint)]">
+          <span>{you.personalProtein}g logged</span>
+          <span>{you.proteinTarget}g target</span>
         </div>
+      </div>
 
+      {/* ── BUNCH CARD ─────────────────────────────────────────── */}
+      <div className="px-4 pb-4">
         <button
           type="button"
-          onClick={() => goTo("log")}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-[var(--radius-md)] py-2.5 text-sm font-bold"
-          style={{
-            backgroundColor: "var(--lime)",
-            color: "#17151f",
-          }}
+          onClick={() => goTo("leaderboard")}
+          className="w-full rounded-[var(--radius-xl)] bg-[var(--card)] p-4 text-left"
         >
-          <Camera className="h-4 w-4" strokeWidth={2.5} />
-          {you.mealLogged ? "Log another meal" : "Log a meal"}
+          {/* Top row: rank badge + name + position */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
+                style={{ background: badge.bg, color: badge.color }}
+              >
+                {rank.label.slice(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <p className="font-display text-lg leading-tight text-[var(--ink)]">
+                  {squad.name}
+                </p>
+                <p className="text-xs text-[var(--ink-faint)]">
+                  {rank.label}
+                  {upcoming
+                    ? ` · ${Math.max(0, upcoming.pointsNeeded - squad.rankPoints)} XP to ${upcoming.label}`
+                    : " · Max rank"}
+                </p>
+              </div>
+            </div>
+            {showLeaderboard ? (
+              <div className="shrink-0 text-right">
+                <p className="font-display text-xl leading-none text-[var(--ink)]">
+                  #{leaderboardPosition}
+                </p>
+                <p className="text-[10px] text-[var(--ink-faint)]">
+                  of {leaderboardTotal}
+                </p>
+              </div>
+            ) : (
+              <ChevronRight className="h-4 w-4 shrink-0 text-[var(--ink-faint)]" />
+            )}
+          </div>
+
+          {/* Member avatars */}
+          <div className="mt-3 flex items-center gap-2">
+            <div className="flex -space-x-1.5">
+              {people.slice(0, 5).map((m) => (
+                <div
+                  key={m.id}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold text-white ring-[1.5px] ring-[var(--card)]"
+                  style={{ backgroundColor: m.color }}
+                >
+                  {m.short}
+                </div>
+              ))}
+            </div>
+            <span className="text-[11px] text-[var(--ink-faint)]">
+              {people.length} {people.length === 1 ? "member" : "members"}
+            </span>
+          </div>
+
+          {/* Weekly progress */}
+          <div className="mt-3">
+            <div className="mb-1.5 flex justify-between text-[11px] text-[var(--ink-faint)]">
+              <span>Weekly goal</span>
+              <span>
+                {squad.weeklyGoalDays}/{squad.weeklyGoalTarget}{" "}
+                {squad.weeklyGoalTarget === 1 ? "goal-day" : "goal-days"} · {weekPct}%
+              </span>
+            </div>
+            <ProgressBar
+              value={squad.weeklyGoalDays}
+              max={Math.max(1, squad.weeklyGoalTarget)}
+              striped
+            />
+          </div>
+
+          <p className="mt-3 text-right text-xs font-semibold text-[var(--ralli)]">
+            View leaderboard →
+          </p>
         </button>
       </div>
 
-      <div className="border-t border-[var(--line)]" />
-
-      {/* ── BUNCH ACTIVITY ─────────────────────────────────────── */}
-      <div className="px-4 py-4">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold text-[var(--ink)]">Bunch activity</p>
+      {/* ── SOCIAL FEED: ON THE TABLE ──────────────────────────── */}
+      <div className="px-4 pb-4">
+        <div className="mb-3 flex items-center justify-between">
+          <p className="text-sm font-semibold text-[var(--ink)]">On the table</p>
           {squad.mealIdeas.length > 0 && (
             <button
               type="button"
               onClick={() => goTo("quest")}
               className="text-xs font-semibold text-[var(--ralli)]"
             >
-              {squad.mealIdeas.length} shared meals →
+              Cookbook →
             </button>
           )}
         </div>
 
-        {mealPosts.length === 0 && goalCompletions.length === 0 ? (
-          <div className="mt-2.5 rounded-[var(--radius-md)] border border-[var(--line)] px-3 py-3">
-            <p className="text-xs text-[var(--ink-muted)]">
-              No activity yet.{" "}
-              <button
-                type="button"
-                onClick={() => goTo("log")}
-                className="font-semibold text-[var(--lime)]"
-              >
-                Log the first meal.
-              </button>
+        {mealPosts.length === 0 ? (
+          <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--line)] px-4 py-8 text-center">
+            <p className="text-sm font-semibold text-[var(--ink-muted)]">
+              Nothing on the table yet.
             </p>
+            <p className="mt-1 text-xs text-[var(--ink-faint)]">
+              Food&apos;s better with friends — share what you&apos;re eating.
+            </p>
+            <button
+              type="button"
+              onClick={() => goTo("log")}
+              className="mt-4 text-xs font-bold text-[var(--lime)]"
+            >
+              Log the first meal →
+            </button>
           </div>
         ) : (
-          <div className="mt-2.5 space-y-3">
-            {goalCompletions.map((m) => (
-              <div key={`goal-${m.id}`} className="flex items-center gap-2.5">
-                <div
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                  style={{ backgroundColor: m.color }}
-                >
-                  {m.short}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-[var(--ink)]">
-                    <span className="font-semibold">{m.name}</span> hit their goal
-                  </p>
-                  <p className="text-[11px] text-[var(--ink-faint)]">
-                    {m.personalProtein}g protein · goal-day complete
-                  </p>
-                </div>
-                <CheckCircle2
-                  className="h-4 w-4 shrink-0 text-[var(--lime)]"
-                  strokeWidth={2}
-                />
-              </div>
-            ))}
-
+          <div className="grid grid-cols-2 gap-2.5">
             {mealPosts.map((msg) => (
-              <div key={msg.id} className="flex items-start gap-2.5">
-                <div
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                  style={{ backgroundColor: msg.authorColor }}
-                >
-                  {msg.authorShort}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-[var(--ink)]">
-                    <span className="font-semibold">{msg.authorName}</span> logged a meal
-                  </p>
-                  <p className="text-[11px] text-[var(--ink-faint)]">
+              <div
+                key={msg.id}
+                className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--card)]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={msg.image}
+                  alt={msg.mealTitle || "meal"}
+                  className="aspect-square w-full object-cover"
+                />
+                <div className="p-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <div
+                      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[8px] font-bold text-white"
+                      style={{ backgroundColor: msg.authorColor }}
+                    >
+                      {msg.authorShort}
+                    </div>
+                    <span className="truncate text-[11px] font-semibold text-[var(--ink)]">
+                      {msg.authorName}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[10px] text-[var(--ink-faint)]">
                     {msg.mealTitle || "Meal"}
-                    {typeof msg.protein === "number"
-                      ? ` · +${msg.protein}g`
-                      : ""}
                   </p>
-                  {msg.image && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={msg.image}
-                      alt={msg.mealTitle || "meal"}
-                      className="mt-1.5 h-24 w-full rounded-[var(--radius-md)] object-cover"
-                    />
-                  )}
                 </div>
               </div>
             ))}
@@ -316,16 +303,11 @@ export function HomeScreen() {
         )}
       </div>
 
-      <div className="border-t border-[var(--line)]" />
-
-      {/* ── BUNCH CHAT ─────────────────────────────────────────── */}
-      <div className="px-4 py-4">
+      {/* ── BUNCH CHAT PREVIEW ─────────────────────────────────── */}
+      <div className="px-4">
         <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <MessageCircle
-              className="h-3.5 w-3.5 text-[var(--ink-faint)]"
-              strokeWidth={2}
-            />
+            <MessageCircle className="h-3.5 w-3.5 text-[var(--ink-faint)]" strokeWidth={2} />
             <p className="text-sm font-semibold text-[var(--ink)]">Bunch chat</p>
           </div>
           <button
@@ -338,14 +320,18 @@ export function HomeScreen() {
         </div>
 
         {lastChatMsg ? (
-          <div className="mb-2.5 flex items-start gap-2">
+          <button
+            type="button"
+            onClick={() => goTo("chat")}
+            className="mb-2.5 flex w-full items-start gap-2 text-left"
+          >
             <div
               className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
               style={{ backgroundColor: lastChatMsg.authorColor }}
             >
               {lastChatMsg.authorShort}
             </div>
-            <div className="min-w-0 rounded-[var(--radius-sm)] bg-[var(--surface)] px-2.5 py-1.5">
+            <div className="min-w-0 flex-1 rounded-[var(--radius-sm)] bg-[var(--surface)] px-2.5 py-1.5">
               <p className="text-[11px] font-semibold text-[var(--ink-faint)]">
                 {lastChatMsg.authorId === you.id ? "You" : lastChatMsg.authorName}
               </p>
@@ -359,7 +345,7 @@ export function HomeScreen() {
                   : lastChatMsg.text}
               </p>
             </div>
-          </div>
+          </button>
         ) : (
           <p className="mb-2.5 text-xs text-[var(--ink-faint)]">
             No messages yet.

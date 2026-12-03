@@ -3,7 +3,6 @@
 import { Button, ProgressBar, ScreenHeader, SectionCard } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import {
-  GOLD_GIFT_AMOUNT,
   RANKS,
   type RankId,
   type RankInfo,
@@ -36,6 +35,16 @@ const MEDAL_LOOK: Record<
     face: "linear-gradient(145deg, #E8F4FF 0%, #A8C5E8 45%, #6E8FB8 100%)",
     rim: "#3D5A80",
     glow: "rgba(168, 197, 232, 0.5)",
+  },
+  diamond: {
+    face: "linear-gradient(145deg, #DDEFFF 0%, #7EC8E3 42%, #2A9FD8 100%)",
+    rim: "#1A6A99",
+    glow: "rgba(74, 173, 224, 0.55)",
+  },
+  master: {
+    face: "linear-gradient(145deg, #F3E8FF 0%, #A78BFA 42%, #7C3AED 100%)",
+    rim: "#5B21B6",
+    glow: "rgba(167, 139, 250, 0.55)",
   },
 };
 
@@ -78,14 +87,12 @@ export function RankScreen() {
 
   const rank = rankForPoints(squad.rankPoints);
   const upcoming = nextRank(squad.rankPoints);
-  const mainRanks = RANKS.filter((r) => r.id !== "platinum");
   const progressMax = upcoming
     ? Math.max(1, upcoming.pointsNeeded - rank.pointsNeeded)
     : 1;
   const progressValue = upcoming
     ? Math.max(0, squad.rankPoints - rank.pointsNeeded)
     : 1;
-  const isGoldPlus = rank.id === "gold" || rank.id === "platinum";
   const goalsNeeded = Math.max(0, 2 - squad.goalsHitToday);
   const sharesNeeded = Math.max(0, 2 - squad.sharedToday);
 
@@ -93,7 +100,7 @@ export function RankScreen() {
     <div className="px-5 pb-8 pt-6 animate-rise">
       <ScreenHeader
         title="Loot & ranks"
-        subtitle={`Share + hit 100% goals together → Gold → $${GOLD_GIFT_AMOUNT} gift card`}
+        subtitle="Hit goals together and climb ranks to earn grocery gift cards"
         onBack={() => goTo("home")}
       />
 
@@ -112,13 +119,13 @@ export function RankScreen() {
             </h2>
             <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
               {squad.rankPoints} XP
-              {isGoldPlus
-                ? ` · $${squad.giftAmount} gift card unlocked`
-                : ` · unlock Gold for $${GOLD_GIFT_AMOUNT}`}
+              {rank.reward > 0
+                ? ` · $${rank.reward} gift card unlocked`
+                : ` · reach Silver to unlock rewards`}
             </p>
           </div>
 
-          {upcoming && upcoming.id !== "platinum" ? (
+          {upcoming ? (
             <div className="mt-5">
               <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
                 <span>
@@ -169,21 +176,21 @@ export function RankScreen() {
           />
           <PathRow
             icon={<Medal className="h-4 w-4" />}
-            ok={isGoldPlus}
-            title="Reach Gold medal"
+            ok={rank.reward > 0}
+            title="Reach a reward rank"
             detail={
-              isGoldPlus
-                ? "Gold unlocked — redeem below"
-                : `${Math.max(0, 16 - squad.rankPoints)} XP to Gold`
+              rank.reward > 0
+                ? `${rank.label} unlocked — $${rank.reward} gift card`
+                : `${Math.max(0, 8 - squad.rankPoints)} XP to Silver`
             }
           />
         </div>
       </SectionCard>
 
-      {isGoldPlus ? (
+      {rank.reward > 0 ? (
         <SectionCard className="mt-3 p-4" glass={false}>
           <div className="flex items-center gap-3">
-            <RankMedal rankId="gold" size="sm" active />
+            <RankMedal rankId={rank.id} size="sm" active />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-[var(--ink)]">
                 ${squad.giftAmount} grocery gift card
@@ -219,10 +226,10 @@ export function RankScreen() {
         </SectionCard>
       ) : (
         <SectionCard className="mt-3 p-4" glass={false}>
-          <p className="text-sm font-bold text-[var(--ink)]">Gift card locked</p>
+          <p className="text-sm font-bold text-[var(--ink)]">Rewards locked</p>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            Log meals, share with your bunch, and hit 100% goals together to
-            climb to Gold.
+            Reach Silver rank to unlock your first gift card reward. Log meals,
+            share with your bunch, and hit protein goals together.
           </p>
           <div className="mt-3 flex gap-2">
             <Button
@@ -244,10 +251,10 @@ export function RankScreen() {
       )}
 
       <p className="mt-5 text-sm font-semibold text-[var(--peach)]">
-        Medal ladder
+        Rank ladder
       </p>
       <div className="mt-3 grid grid-cols-3 gap-2.5">
-        {mainRanks.map((r) => (
+        {RANKS.map((r) => (
           <MedalTierCard key={r.id} rank={r} currentId={rank.id} points={squad.rankPoints} />
         ))}
       </div>
@@ -300,8 +307,7 @@ function MedalTierCard({
 }) {
   const reached = points >= rank.pointsNeeded;
   const active = rank.id === currentId;
-  const giftLabel =
-    rank.id === "gold" ? `$${GOLD_GIFT_AMOUNT} card` : rank.id === "bronze" ? "Start" : "Climb";
+  const giftLabel = rank.reward > 0 ? `$${rank.reward} card` : rank.id === "bronze" ? "Start" : "Climb";
 
   return (
     <div
