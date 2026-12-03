@@ -178,6 +178,36 @@ body {
   background: transparent;
 }
 
+/* Elevated center "Log meal" tab */
+.nav-tab.is-center {
+  flex: 1.1;
+  justify-content: flex-end;
+  padding-bottom: 4px;
+  padding-top: 0;
+}
+
+.nav-tab.is-center .nav-tab-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: #17151f;
+  margin-top: -20px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 0 3px #17141f;
+}
+
+.nav-tab.is-center .nav-tab-icon svg {
+  color: #17151f;
+}
+
+.nav-tab.is-center .nav-tab-label {
+  color: var(--ink-faint);
+}
+
+.nav-tab.is-center.is-active .nav-tab-label {
+  color: var(--lime);
+}
+
 .nav-tab-icon {
   position: relative;
   display: inline-flex;

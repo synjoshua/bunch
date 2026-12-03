@@ -139,6 +139,7 @@ function Shell() {
     active: boolean;
     onClick: () => void;
     icon: ReactNode;
+    center?: boolean;
   }> = [
     {
       id: "home",
@@ -160,6 +161,7 @@ function Shell() {
       active: screen === "log",
       onClick: () => goTo("log"),
       icon: <Camera className="h-5 w-5" />,
+      center: true,
     },
     {
       id: "rank",
@@ -200,7 +202,7 @@ function Shell() {
               type="button"
               onClick={item.onClick}
               aria-current={item.active ? "page" : undefined}
-              className={`nav-tab${item.active ? " is-active" : ""}`}
+              className={`nav-tab${item.active ? " is-active" : ""}${item.center ? " is-center" : ""}`}
             >
               <span className="nav-tab-icon">{item.icon}</span>
               <span className="nav-tab-label">{item.label}</span>

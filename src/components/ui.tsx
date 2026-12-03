@@ -72,7 +72,7 @@ export function ProgressBar({
   value: number;
   max: number;
   className?: string;
-  tone?: "leaf" | "amber" | "sky";
+  tone?: "leaf" | "amber" | "sky" | "purple";
   striped?: boolean;
 }) {
   const pct = Math.min(100, Math.round((value / max) * 100));
@@ -90,6 +90,7 @@ export function ProgressBar({
           !striped && tone === "leaf" && "bg-[var(--ralli)]",
           !striped && tone === "amber" && "bg-[var(--lime)]",
           !striped && tone === "sky" && "bg-[var(--sky)]",
+          !striped && tone === "purple" && "bg-[var(--ralli)]",
         )}
         style={{ width: `${pct}%` }}
       />
