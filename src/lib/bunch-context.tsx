@@ -29,7 +29,8 @@ export type Screen =
   | "rank"
   | "recap"
   | "chat"
-  | "profile";
+  | "profile"
+  | "leaderboard";
 
 type SessionStats = {
   humanCount: number;

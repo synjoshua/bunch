@@ -340,7 +340,8 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     weeklyGoalDays: tableProgressFor(squad, session),
     weeklyGoalTarget: Math.max(
       weeklyTargetFor(squad, session),
-      members.length * GOAL_DAYS_PER_PERSON,
+      humans.length * GOAL_DAYS_PER_PERSON,
+      1,
     ),
     mealIdeas: [...squad.mealIdeas].sort((a, b) => b.createdAt - a.createdAt),
     messages: [...ensureMessages(squad)].sort((a, b) => a.createdAt - b.createdAt),

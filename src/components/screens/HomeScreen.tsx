@@ -80,10 +80,19 @@ export function HomeScreen() {
                 ))}
               </div>
               <span className="text-xs text-[var(--ink-faint)]">
-                {people.length} members
-                {showLeaderboard
-                  ? ` · #${leaderboardPosition} of ${leaderboardTotal}`
-                  : ""}
+                {people.length} {people.length === 1 ? "member" : "members"}
+                {showLeaderboard ? (
+                  <>
+                    {" · "}
+                    <button
+                      type="button"
+                      onClick={() => goTo("leaderboard")}
+                      className="font-semibold text-[var(--ralli)]"
+                    >
+                      #{leaderboardPosition} of {leaderboardTotal}
+                    </button>
+                  </>
+                ) : null}
               </span>
             </div>
           </div>
@@ -110,9 +119,14 @@ export function HomeScreen() {
       <div className="px-4 py-4">
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-sm font-semibold text-[var(--ink)]">Weekly goal</p>
-          <p className="text-xs text-[var(--ink-faint)]">
-            {squad.weeklyGoalDays} of {squad.weeklyGoalTarget} daily goals hit
-          </p>
+          <button
+            type="button"
+            onClick={() => goTo("leaderboard")}
+            className="text-xs text-[var(--ink-faint)]"
+          >
+            {squad.weeklyGoalDays} of {squad.weeklyGoalTarget}{" "}
+            {squad.weeklyGoalTarget === 1 ? "goal" : "goals"} hit
+          </button>
         </div>
 
         <div className="mt-2.5">

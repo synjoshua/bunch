@@ -3,6 +3,7 @@
 import { ChatScreen } from "@/components/screens/ChatScreen";
 import { HomeScreen } from "@/components/screens/HomeScreen";
 import { JoinScreen } from "@/components/screens/JoinScreen";
+import { LeaderboardScreen } from "@/components/screens/LeaderboardScreen";
 import { LogMealScreen } from "@/components/screens/LogMealScreen";
 import { ProfileScreen } from "@/components/screens/ProfileScreen";
 import { QuestScreen } from "@/components/screens/QuestScreen";
@@ -134,7 +135,7 @@ function Shell() {
     {
       id: "home",
       label: "Bunch",
-      active: screen === "home" || screen === "chat" || screen === "recap",
+      active: screen === "home" || screen === "chat" || screen === "recap" || screen === "leaderboard",
       onClick: () => goTo("home"),
       icon: <Home className="h-5 w-5" />,
     },
@@ -180,6 +181,7 @@ function Shell() {
         {screen === "recap" && <RecapScreen />}
         {screen === "chat" && <ChatScreen />}
         {screen === "profile" && <ProfileScreen />}
+        {screen === "leaderboard" && <LeaderboardScreen />}
       </div>
 
       {showNav ? (
