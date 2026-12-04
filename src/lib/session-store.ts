@@ -3152,7 +3152,7 @@ export function markRevealSeen(sessionCode: string, memberId: string) {
 /** Auto-complete objectives based on what just happened. */
 function autoCompleteObjectives(
   member: Member,
-  trigger: "meal-logged" | "chat-sent" | "post-reacted" | "meal-shared" | "quest-viewed" | "leaderboard-viewed" | "rewards-viewed",
+  trigger: "meal-logged" | "chat-sent" | "post-reacted" | "meal-shared" | "leaderboard-viewed" | "rewards-viewed",
   ctx: { protein?: number; hasPhoto?: boolean; goalComplete?: boolean; currentDay?: number } = {},
 ) {
   if (!member.objectives) return;
@@ -3176,9 +3176,6 @@ function autoCompleteObjectives(
         break;
       case "check-leaderboard":
         if (trigger === "leaderboard-viewed") { obj.done = true; obj.status = "completed"; }
-        break;
-      case "check-quest":
-        if (trigger === "quest-viewed") { obj.done = true; obj.status = "completed"; }
         break;
       case "check-rewards":
         if (trigger === "rewards-viewed") { obj.done = true; obj.status = "completed"; }

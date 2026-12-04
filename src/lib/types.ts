@@ -577,7 +577,7 @@ export type DemoObjective = {
   startDay: number;
   expiresDay: number;
   requiredAction: "log-meal" | "share-meal" | "send-chat" | "react-post"
-    | "check-leaderboard" | "check-quest" | "check-rewards" | "log-specific-meal";
+    | "check-leaderboard" | "check-rewards" | "log-specific-meal";
   associatedMealKey?: string;
   ctaScreen: "log" | "social" | "quest" | "rank" | "leaderboard";
   status: DemoObjectiveStatus;
@@ -613,8 +613,7 @@ export const DEMO_ROLES: DemoRoleDef[] = [
     description: "Track every meal, every day. Consistency is what separates the top bunches.",
     objectives: [
       { id: "ta-cl-1", title: "Log and share", text: "Log a meal and share it with the bunch", instructions: "Track a meal and toggle Share so it appears in the feed.", startDay: 1, expiresDay: 7, requiredAction: "share-meal", ctaScreen: "log" },
-      { id: "ta-cl-2", title: "Check quest progress", text: "Check how many meals are on the quest board", instructions: "Open the Quest tab and see your bunch's shared meal count.", startDay: 1, expiresDay: 7, requiredAction: "check-quest", ctaScreen: "quest" },
-      { id: "ta-cl-3", title: "Send a motivational message", text: "Send a message in bunch chat", instructions: "Open Social → Bunch chat and type an encouraging message.", startDay: 1, expiresDay: 7, requiredAction: "send-chat", ctaScreen: "social" },
+      { id: "ta-cl-2", title: "Send a motivational message", text: "Send a message in bunch chat", instructions: "Open Social → Bunch chat and type an encouraging message.", startDay: 1, expiresDay: 7, requiredAction: "send-chat", ctaScreen: "social" },
     ],
   },
   {
@@ -703,7 +702,7 @@ export const DEMO_ROLES: DemoRoleDef[] = [
     objectives: [
       { id: "tb-dp-1", title: "Log today's prep", text: "Log your meal prep", instructions: "Open Log and enter your same meal prep as usual.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
       { id: "tb-dp-2", title: "Share your prep photo", text: "Share your meal prep", instructions: "Share the same meal prep photo you always use.", startDay: 1, expiresDay: 7, requiredAction: "share-meal", ctaScreen: "log" },
-      { id: "tb-dp-3", title: "Check quest count", text: "Check the quest board", instructions: "See how many meals your bunch has shared.", startDay: 1, expiresDay: 7, requiredAction: "check-quest", ctaScreen: "quest" },
+      { id: "tb-dp-3", title: "Check the leaderboard", text: "Check where your bunch ranks", instructions: "See how your numbers stack up on the leaderboard.", startDay: 1, expiresDay: 7, requiredAction: "check-leaderboard", ctaScreen: "leaderboard" },
     ],
   },
   // ── Team C: Inconsistent behavior ─────────────────────────────────────────
@@ -725,7 +724,7 @@ export const DEMO_ROLES: DemoRoleDef[] = [
     description: "Log when you remember. Don't stress about perfect consistency — just do what you can.",
     objectives: [
       { id: "tc-rg-1", title: "Log a meal", text: "Log at least one meal", instructions: "Open Log whenever you remember to track a meal.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
-      { id: "tc-rg-2", title: "Check the quest", text: "Check the bunch quest progress", instructions: "Open Quest to see how many meals have been shared.", startDay: 2, expiresDay: 7, requiredAction: "check-quest", ctaScreen: "quest" },
+      { id: "tc-rg-2", title: "Check the leaderboard", text: "Check where your bunch ranks", instructions: "Open the leaderboard and see how your bunch is doing.", startDay: 2, expiresDay: 7, requiredAction: "check-leaderboard", ctaScreen: "leaderboard" },
     ],
   },
   {
