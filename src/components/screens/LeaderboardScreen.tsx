@@ -59,7 +59,7 @@ export function LeaderboardScreen() {
   }));
 
   return (
-    <div className="px-4 pb-10 pt-5 animate-rise">
+    <div className="px-5 pb-10 pt-5 animate-rise">
       <ScreenHeader
         title="Leaderboard"
         subtitle={`${squad.name} · session rankings`}

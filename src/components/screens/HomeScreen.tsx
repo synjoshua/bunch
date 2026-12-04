@@ -564,7 +564,7 @@ export function HomeScreen() {
 
   if (!squad || !you) {
     return (
-      <div className="px-4 py-10 text-sm text-[var(--ink-muted)]">Loading…</div>
+      <div className="px-5 py-10 text-sm text-[var(--ink-muted)]">Loading…</div>
     );
   }
 
@@ -604,10 +604,10 @@ export function HomeScreen() {
   };
 
   return (
-    <div className="animate-rise pb-8">
+    <div className="animate-rise px-5 pb-8">
 
       {/* ── HEADER ──────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-4 pb-3 pt-5">
+      <div className="flex items-center justify-between pb-3 pt-5">
         <div>
           <p className="text-xs text-[var(--ink-faint)]">{todayLabel()}</p>
           <h1 className="mt-0.5 text-[1.4rem] font-extrabold leading-tight text-[var(--ink)]">
@@ -620,7 +620,7 @@ export function HomeScreen() {
       </div>
 
       {/* ── CONTEXTUAL HERO ─────────────────────────────────────── */}
-      <div className="px-4 pb-4">
+      <div className="pb-4">
         <HeroCard
           you={you}
           squad={squad}
@@ -633,7 +633,7 @@ export function HomeScreen() {
       </div>
 
       {/* ── PROTEIN CARD ────────────────────────────────────────── */}
-      <div className="px-4 pb-4">
+      <div className="pb-4">
         <div className="rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
           <div className="flex items-center gap-4">
             {/* Circular ring */}
@@ -698,7 +698,7 @@ export function HomeScreen() {
       </div>
 
       {/* ── BUNCH CARD ──────────────────────────────────────────── */}
-      <div className="px-4 pb-4">
+      <div className="pb-4">
         <button
           type="button"
           onClick={() => goTo("leaderboard")}
@@ -791,7 +791,7 @@ export function HomeScreen() {
       </div>
 
       {/* ── SOCIAL FEED ─────────────────────────────────────────── */}
-      <div className="px-4 pb-4">
+      <div className="pb-4">
         <div className="mb-3 flex items-center justify-between">
           <p className="text-sm font-semibold text-[var(--ink)]">
             What everyone&apos;s eating
@@ -907,7 +907,7 @@ export function HomeScreen() {
       </div>
 
       {/* ── BUNCH CHAT ──────────────────────────────────────────── */}
-      <div className="px-4">
+      <div>
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <MessageCircle
