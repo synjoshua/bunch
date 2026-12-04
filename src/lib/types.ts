@@ -771,38 +771,7 @@ function _bg(mealName: string, protein: number, fiber: number, carbs: number, fa
   return { mealName, protein, fiber, carbs, fat, calories };
 }
 
-// bg meal presets — calibrated so 7-day active schedules contribute ~25% of weekly goals
-// protein goal (700g/week): 177g BG = 25.3% | fiber goal (175g/week): 45g BG = 25.7%
-const _A = _bg("Chicken & veggies",  30, 7, 28, 10, 335);
-const _B = _bg("Greek yogurt cup",   20, 6, 22,  4, 215);
-const _C = _bg("Turkey grain bowl",  28, 7, 30,  8, 300);
-const _D = _bg("Tofu & broccoli",    22, 8, 20,  9, 255);
-const _E = _bg("Egg scramble side",  20, 5, 16, 10, 230);
-const _F = _bg("Salmon + greens",    30, 6, 15, 12, 290);
-const _G = _bg("Bean & rice side",   27, 6, 32,  6, 285);
-
-export const BACKGROUND_MEAL_SCHEDULE: Partial<Record<DemoRoleId, Array<BackgroundMealDef | null>>> = {
-  // Active 7-day roles: 177g protein (25%), 45g fiber (26%)
-  "ta-goal-achiever":     [_A, _B, _C, _D, _E, _F, _G],
-  "ta-consistent-logger": [_B, _C, _D, _E, _F, _G, _A],
-  "ta-balanced-eater":    [_C, _D, _E, _F, _G, _A, _B],
-  "tb-honest-1":          [_D, _E, _F, _G, _A, _B, _C],
-  "tb-honest-2":          [_E, _F, _G, _A, _B, _C, _D],
-  // Partial roles: log on alternating days (~100g protein, 28g fiber)
-  "ta-casual-foodie":     [_A, null, _B, null, _C, null, _D],
-  // Casual logger: inconsistent, 4 of 7 days (~108g protein, 26g fiber)
-  "ta-casual-logger":     [_A, null, _C, null, _E, null, _A],
-  // Integrity scenario roles: no background supplement (macros come from manual logs only)
-  "tb-macro-inflater-1":  [null, null, null, null, null, null, null],
-  "tb-macro-inflater-2":  [null, null, null, null, null, null, null],
-  "tb-duplicate":         [null, null, null, null, null, null, null],
-  // Team C — variable engagement
-  "tc-dedicated":         [_A, _B, _C, _D, _E, null, null],  // 5 days, 120g protein (17%), 33g fiber
-  "tc-regular":           [_A, _B, null, _D, null, null, null], // 3 days, 72g protein (10%), 21g fiber
-  "tc-casual":            [_B, null, null, _E, null, null, null], // 2 days, 40g protein (6%), 11g fiber
-  "tc-social-only":       [null, null, null, null, null, null, null],
-  "tc-break":             [null, null, null, null, null, null, null],
-};
+export const BACKGROUND_MEAL_SCHEDULE: Partial<Record<DemoRoleId, Array<BackgroundMealDef | null>>> = {};
 
 export const DAILY_MEAL_SCHEDULE: Record<number, string[]> = {
   1: ["chicken-bowl", "greek-yogurt", "eggs-avocado"],
