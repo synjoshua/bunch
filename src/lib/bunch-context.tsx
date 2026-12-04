@@ -69,6 +69,8 @@ type BunchState = {
   sessionStats: SessionStats | null;
   rankUpTo: FullRank | null;
   clearRankUp: () => void;
+  newDayInfo: { dayNumber: number; dayLabel: string } | null;
+  clearNewDay: () => void;
   leaderboardPosition: number | null;
   leaderboardTotal: number | null;
   goTo: (screen: Screen) => void;
@@ -125,7 +127,11 @@ export function BunchProvider({ children }: { children: ReactNode }) {
   const [rankUpTo, setRankUpTo] = useState<FullRank | null>(null);
   const [globalMessages, setGlobalMessages] = useState<ChatMessage[]>([]);
   const [socialTab, setSocialTab] = useState<"feed" | "chat">("feed");
+  const [newDayInfo, setNewDayInfo] = useState<{ dayNumber: number; dayLabel: string } | null>(null);
   const prevRpRef = useRef<number | null>(null);
+  const prevSimDayRef = useRef<number>(0);
+  const autoAdvancedDayRef = useRef<number>(0);
+  const autoAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const applyState = useCallback(
     (data: {
@@ -246,6 +252,46 @@ export function BunchProvider({ children }: { children: ReactNode }) {
   }, [squad]);
 
   const clearRankUp = useCallback(() => setRankUpTo(null), []);
+  const clearNewDay = useCallback(() => setNewDayInfo(null), []);
+
+  // Detect when sim day advances between polls and show the overlay
+  useEffect(() => {
+    const currentDay = sessionStats?.simTime?.currentDay;
+    if (!currentDay) return;
+    if (prevSimDayRef.current > 0 && currentDay > prevSimDayRef.current) {
+      setNewDayInfo({ dayNumber: currentDay, dayLabel: sessionStats!.simTime!.dayLabel });
+    }
+    prevSimDayRef.current = currentDay;
+  }, [sessionStats?.simTime?.currentDay, sessionStats]);
+
+  // Auto-advance the sim timer when a day expires
+  useEffect(() => {
+    const simTime = sessionStats?.simTime;
+    if (!simTime || simTime.paused || !memberId) return;
+    if (autoAdvanceTimerRef.current) {
+      clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+    if (autoAdvancedDayRef.current >= simTime.currentDay) return;
+    const fire = () => {
+      if (autoAdvancedDayRef.current >= simTime.currentDay) return;
+      autoAdvancedDayRef.current = simTime.currentDay;
+      void fetch("/api/classroom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sim-next-day", sessionCode, fromDay: simTime.currentDay }),
+      });
+    };
+    if (simTime.msToDayEnd <= 0) {
+      fire();
+    } else {
+      autoAdvanceTimerRef.current = setTimeout(fire, simTime.msToDayEnd);
+    }
+    return () => {
+      if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionStats?.simTime?.msToDayEnd, sessionStats?.simTime?.currentDay, sessionStats?.simTime?.paused, memberId, sessionCode]);
 
   const goTo = useCallback((next: Screen) => setScreen(next), []);
 
@@ -564,6 +610,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       sessionStats,
       rankUpTo,
       clearRankUp,
+      newDayInfo,
+      clearNewDay,
       leaderboardPosition,
       leaderboardTotal,
       goTo,
@@ -597,6 +645,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       sessionStats,
       rankUpTo,
       clearRankUp,
+      newDayInfo,
+      clearNewDay,
       leaderboardPosition,
       leaderboardTotal,
       goTo,

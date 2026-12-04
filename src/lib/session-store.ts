@@ -2996,9 +2996,15 @@ export function extendSimDay(sessionCode: string, extraMs: number): { ok: boolea
   return { ok: true, simTime: getSimTime(session) };
 }
 
-export function advanceSimDay(sessionCode: string): { ok: boolean; simTime: SimTime | null } {
+export function advanceSimDay(sessionCode: string, fromDay?: number): { ok: boolean; simTime: SimTime | null } {
   const session = ensureSession(sessionCode);
   const current = session.simCurrentDay ?? 1;
+  // Idempotency guard — if another client already advanced, skip
+  if (fromDay !== undefined && current !== fromDay) {
+    return { ok: true, simTime: getSimTime(session) };
+  }
+  // Don't auto-advance past day 7
+  if (current >= 7) return { ok: true, simTime: getSimTime(session) };
   const newDay = current + 1;
   session.simCurrentDay = newDay;
   session.simDayStartAt = Date.now();

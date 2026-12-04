@@ -40,6 +40,7 @@ export async function POST(request: Request) {
       memberId?: string;
       objectiveId?: string;
       durationMs?: number;
+      fromDay?: number;
     };
     const { action, sessionCode } = body;
 
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
       case "sim-extend-60":
         return NextResponse.json(extendSimDay(sessionCode, 60_000));
       case "sim-next-day":
-        return NextResponse.json(advanceSimDay(sessionCode));
+        return NextResponse.json(advanceSimDay(sessionCode, body.fromDay));
       case "sim-set-duration": {
         if (!body.durationMs) return NextResponse.json({ error: "durationMs required" }, { status: 400 });
         return NextResponse.json(setSimDayDuration(sessionCode, body.durationMs));

@@ -371,6 +371,15 @@ body {
   animation: rank-up-in 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
+@keyframes day-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.animate-day-in {
+  animation: day-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .animate-rise {
   animation: rise 0.45s ease-out both;
 }

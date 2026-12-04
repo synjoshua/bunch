@@ -201,6 +201,39 @@ function CompetitionResultOverlay() {
   );
 }
 
+function NewDayOverlay() {
+  const { newDayInfo, clearNewDay } = useBunch();
+
+  useEffect(() => {
+    if (!newDayInfo) return;
+    const t = setTimeout(clearNewDay, 2800);
+    return () => clearTimeout(t);
+  }, [newDayInfo, clearNewDay]);
+
+  if (!newDayInfo) return null;
+
+  return (
+    <div
+      className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 animate-day-in"
+      style={{ background: "var(--mist-deep)" }}
+      onClick={clearNewDay}
+    >
+      <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--lime)" }}>
+        Day {newDayInfo.dayNumber} of 7
+      </p>
+      <p className="font-display text-7xl font-black" style={{ color: "var(--ink)" }}>
+        {newDayInfo.dayLabel}
+      </p>
+      <p className="mt-1 text-sm" style={{ color: "var(--ink-muted)" }}>
+        Goals reset · Keep logging
+      </p>
+      <p className="mt-8 text-xs" style={{ color: "var(--ink-faint)" }}>
+        Tap to continue
+      </p>
+    </div>
+  );
+}
+
 function QuestToast() {
   const { you } = useBunch();
   const prevDoneIdsRef = useRef<Set<string>>(new Set());
@@ -365,6 +398,7 @@ function Shell() {
           ))}
         </nav>
       ) : null}
+      <NewDayOverlay />
       <QuestToast />
       <CompetitionResultOverlay />
       <RankUpOverlay />
