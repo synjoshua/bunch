@@ -621,9 +621,9 @@ export const DEMO_ROLES: DemoRoleDef[] = [
     id: "ta-balanced-eater",
     name: "Balanced Eater",
     emoji: "🥗",
-    description: "Track both protein and fiber. Show the bunch that nutrition isn't just about protein.",
+    description: "You eat a variety of whole foods and hit your goal consistently. Log your meals and show the bunch what a solid plate looks like.",
     objectives: [
-      { id: "ta-be-1", title: "Log a balanced meal", text: "Log a meal with both protein and fiber", instructions: "Track a meal and fill in protein and fiber fields.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "ta-be-1", title: "Log a wholesome meal", text: "Log a nutritious meal", instructions: "Open Log and track a meal you're proud of.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
       { id: "ta-be-2", title: "React to a post", text: "React to a teammate's meal post", instructions: "Open Social → Feed and react to someone's meal.", startDay: 1, expiresDay: 7, requiredAction: "react-post", ctaScreen: "social" },
       { id: "ta-be-3", title: "Check rewards", text: "Check the bunch rewards", instructions: "Open the Rewards screen and see what your rank unlocks.", startDay: 2, expiresDay: 7, requiredAction: "check-rewards", ctaScreen: "rank" },
     ],
