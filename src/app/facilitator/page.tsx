@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowIcon } from "@/components/ui";
 import { DEFAULT_SESSION_CODE } from "@/lib/types";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -147,7 +148,7 @@ export default function FacilitatorPage() {
               target="_blank"
               className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-2 text-sm font-semibold text-[var(--ink)]"
             >
-              Projector view →
+              Projector view <ArrowIcon />
             </Link>
             <Link
               href="/live"

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, ScreenHeader, SectionCard } from "@/components/ui";
+import { ArrowIcon, Button, ScreenHeader, SectionCard } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import { fileToMealDataUrl } from "@/lib/image";
 import { ImagePlus, Loader2, Sparkles } from "lucide-react";
@@ -130,7 +130,7 @@ export function LogMealScreen() {
           onClick={() => goTo("home")}
           className="mt-2 text-sm font-bold text-[var(--lime)]"
         >
-          Back to home →
+          Back to home <ArrowIcon />
         </button>
       </div>
     );

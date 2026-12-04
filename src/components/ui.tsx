@@ -4,6 +4,26 @@ import { cn } from "@/lib/utils";
 import { ArrowUpRight } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
+export function ArrowIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 22 11"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={cn("inline-block h-[0.6em] w-auto", className)}
+      aria-hidden
+    >
+      <path
+        d="M1 5.5H19.5M14 1L19.5 5.5L14 10"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function Button({
   className,
   variant = "primary",

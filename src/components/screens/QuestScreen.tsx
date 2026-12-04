@@ -1,6 +1,6 @@
 "use client";
 
-import { Avatar, Button, ProgressBar, ScreenHeader, SectionCard } from "@/components/ui";
+import { ArrowIcon, Avatar, Button, ProgressBar, ScreenHeader, SectionCard } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import { FOOD_SHOTS, SAMPLE_MEALS } from "@/lib/types";
 
@@ -107,7 +107,7 @@ export function QuestScreen() {
             onClick={() => goTo("rank")}
             className="mt-3 w-full text-left text-[11px] font-bold text-[var(--peach)]"
           >
-            See Gold gift card path →
+            See Gold gift card path <ArrowIcon />
           </button>
         </div>
       </SectionCard>

@@ -1,7 +1,7 @@
 "use client";
 
 import { RankBadge } from "@/components/RankBadge";
-import { Avatar, Button, ProgressBar } from "@/components/ui";
+import { ArrowIcon, Avatar, Button, ProgressBar } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import {
   DEFAULT_RANK_RP,
@@ -199,7 +199,7 @@ function JustLoggedHero({
           onClick={onLog}
           className="text-xs font-bold text-[var(--lime)]"
         >
-          Log another →
+          Log another <ArrowIcon />
         </button>
       </div>
     </div>
@@ -303,7 +303,7 @@ function GoalCompleteHero({
         className="mt-3 text-xs font-bold"
         style={{ color: "var(--lime)" }}
       >
-        See how your bunch is doing →
+        See how your bunch is doing <ArrowIcon />
       </button>
     </div>
   );
@@ -349,7 +349,7 @@ function RewardUnlockedHero({
           className="shrink-0 rounded-full px-4 py-2.5 text-sm font-extrabold"
           style={{ background: "var(--lime)", color: "#17151f" }}
         >
-          Redeem →
+          Redeem <ArrowIcon />
         </button>
       </div>
     </div>
@@ -387,7 +387,7 @@ function WeeklyRecapHero({
         className="mt-3 text-xs font-bold"
         style={{ color: "var(--lime)" }}
       >
-        View full recap →
+        View full recap <ArrowIcon />
       </button>
     </div>
   );
@@ -452,7 +452,7 @@ function InactiveBunchHero({
         onClick={onLeaderboard}
         className="mt-3 w-full text-center text-xs font-semibold text-[var(--ralli)]"
       >
-        See where you stand →
+        See where you stand <ArrowIcon />
       </button>
     </div>
   );
@@ -528,7 +528,7 @@ function SoloFeedCard({
             type="button"
             className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm transition-colors active:bg-white/25"
           >
-            Invite friends →
+            Invite friends <ArrowIcon />
           </button>
         </div>
       </div>
@@ -538,7 +538,7 @@ function SoloFeedCard({
           onClick={onLog}
           className="text-xs font-bold text-[var(--lime)]"
         >
-          Log your first meal →
+          Log your first meal <ArrowIcon />
         </button>
       </div>
     </div>
@@ -688,7 +688,7 @@ export function HomeScreen() {
                     onClick={() => goTo("chat")}
                     className="text-xs font-semibold text-[var(--ralli)]"
                   >
-                    View meals →
+                    View meals <ArrowIcon />
                   </button>
                 )}
               </div>
@@ -784,7 +784,7 @@ export function HomeScreen() {
               </div>
             )}
             <span className="text-xs font-semibold text-[var(--ralli)]">
-              View standings →
+              View standings <ArrowIcon />
             </span>
           </div>
         </button>
@@ -802,7 +802,7 @@ export function HomeScreen() {
               onClick={() => goTo("quest")}
               className="text-xs font-semibold text-[var(--ralli)]"
             >
-              Cookbook →
+              Cookbook <ArrowIcon />
             </button>
           )}
         </div>
@@ -921,7 +921,7 @@ export function HomeScreen() {
             onClick={() => goTo("chat")}
             className="text-xs font-semibold text-[var(--ralli)]"
           >
-            View all →
+            View all <ArrowIcon />
           </button>
         </div>
 
