@@ -92,9 +92,8 @@ export function MealResults({
     if (reduced) return;
     const timers = [
       setTimeout(() => setStep(1), 400),
-      setTimeout(() => setStep(2), 1200),
-      setTimeout(() => setStep(3), 2000),
-      setTimeout(() => setStep(4), 2500),
+      setTimeout(() => setStep(2), 2500),
+      setTimeout(() => setStep(3), 4200),
     ];
     return () => timers.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -117,8 +116,8 @@ export function MealResults({
     result.leaderboardPosition < snap.leaderboardPosition;
 
   const rank = rankFromRp(result.squad.rankRp);
-  const displayProtein = useAnimatedInt(snap.protein, afterProtein, 600, step >= 1);
-  const displayScore = useAnimatedFloat(snap.competitiveScore, afterScore, 700, step >= 2);
+  const displayProtein = useAnimatedInt(snap.protein, afterProtein, 1800, step >= 1);
+  const displayScore = useAnimatedFloat(snap.competitiveScore, afterScore, 1500, step >= 2);
 
   return (
     <div className="px-5 pb-24 pt-6 animate-rise">
@@ -171,7 +170,7 @@ export function MealResults({
         </div>
         <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/10">
           <div
-            className="h-full rounded-full transition-all duration-700 ease-out"
+            className="h-full rounded-full transition-[width] duration-[1800ms] ease-out"
             style={{
               width: `${step >= 1 ? proteinPctAfter : proteinPctBefore}%`,
               background: "var(--lime)",
@@ -211,7 +210,7 @@ export function MealResults({
                 </div>
                 <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
                   <div
-                    className="h-full rounded-full transition-all duration-700 ease-out"
+                    className="h-full rounded-full transition-[width] duration-[1800ms] ease-out"
                     style={{ width: `${Math.min(100, (weeklyProteinAfter / cfg.weeklyProteinTarget) * 100)}%`, background: "var(--lime)" }}
                   />
                 </div>
@@ -227,7 +226,7 @@ export function MealResults({
                 </div>
                 <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
                   <div
-                    className="h-full rounded-full transition-all duration-700 ease-out"
+                    className="h-full rounded-full transition-[width] duration-[1800ms] ease-out"
                     style={{ width: `${Math.min(100, (weeklyFiberAfter / cfg.weeklyFiberTarget) * 100)}%`, background: "var(--ralli)" }}
                   />
                 </div>
@@ -263,7 +262,7 @@ export function MealResults({
         </div>
         <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/10">
           <div
-            className="h-full rounded-full transition-all duration-700 ease-out"
+            className="h-full rounded-full transition-[width] duration-[1500ms] ease-out"
             style={{
               width: `${step >= 2 ? afterScore : snap.competitiveScore}%`,
               background: "var(--ralli)",
@@ -298,7 +297,7 @@ export function MealResults({
       {hasRewards && (
         <div
           className="mt-3 rounded-[var(--radius-xl)] bg-[var(--card)] px-4 py-3 transition-all duration-500"
-          style={{ opacity: step >= 4 ? 1 : 0, transform: step >= 4 ? "none" : "translateY(8px)" }}
+          style={{ opacity: step >= 3 ? 1 : 0, transform: step >= 3 ? "none" : "translateY(8px)" }}
         >
           <p className="text-xs font-semibold text-[var(--ink-faint)]">Earned this meal</p>
           <div className="mt-2 flex flex-wrap gap-2">

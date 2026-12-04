@@ -57,15 +57,17 @@ export type SimTime = {
 
 export type TitleId =
   | "protein-maxxer"
-  | "fiber-fanatic"
-  | "certified-foodie"
-  | "locked-in"
-  | "hype-man"
-  | "yapper"
-  | "comeback-kid"
-  | "clutch-player"
-  | "bunch-mvp"
-  | "kitchen-menace";
+  | "professional-shitter"
+  | "big-back"
+  | "locked-tf-in"
+  | "glazer"
+  | "unemployed"
+  | "were-so-back"
+  | "chronically-online"
+  | "back-hurts"
+  | "meat-rider"
+  | "generational-carry"
+  | "group-project-survivor";
 
 export type TitleDef = {
   id: TitleId;
@@ -77,26 +79,28 @@ export type TitleDef = {
 };
 
 export const TITLES: Record<TitleId, TitleDef> = {
-  "protein-maxxer":   { id: "protein-maxxer",   name: "Protein Maxxer",   emoji: "💪", description: "Hit protein goal 3 days in a row",          hint: "Hit your protein goal 3 days running",       xpReward: 50 },
-  "fiber-fanatic":    { id: "fiber-fanatic",     name: "Fiber Fanatic",    emoji: "🥦", description: "Log 4 high-carb meals",                      hint: "Log 4 meals with 40g+ carbs",                xpReward: 40 },
-  "certified-foodie": { id: "certified-foodie",  name: "Certified Foodie", emoji: "🍽️", description: "Share 3 meals with your bunch",             hint: "Share 3 meals to the squad quest",            xpReward: 40 },
-  "locked-in":        { id: "locked-in",         name: "Locked In",        emoji: "🔒", description: "Hit protein goal 5 days in a row",          hint: "5 consecutive protein goal days",             xpReward: 75 },
-  "hype-man":         { id: "hype-man",          name: "Hype Man",         emoji: "🔥", description: "React to 8 squad posts",                    hint: "Drop 🔥 on 8 posts",                         xpReward: 30 },
-  "yapper":           { id: "yapper",            name: "Yapper",           emoji: "💬", description: "Send 15 chat messages",                     hint: "Chat 15 times in Bunch",                     xpReward: 30 },
-  "comeback-kid":     { id: "comeback-kid",      name: "Comeback Kid",     emoji: "🏃", description: "Log a meal after missing a day",            hint: "Come back after missing a day",              xpReward: 35 },
-  "clutch-player":    { id: "clutch-player",     name: "Clutch Player",    emoji: "⏰", description: "Log in the last 2 hours of competition",    hint: "Log a meal in the final 2 hours",            xpReward: 60 },
-  "bunch-mvp":        { id: "bunch-mvp",         name: "Bunch MVP",        emoji: "🏆", description: "Finish as top scorer in a competition",     hint: "Lead your bunch in a competition",           xpReward: 100 },
-  "kitchen-menace":   { id: "kitchen-menace",    name: "Kitchen Menace",   emoji: "🍳", description: "Log 5 meals total",                        hint: "Log 5 total meals",                          xpReward: 25 },
+  "protein-maxxer":         { id: "protein-maxxer",         name: "Protein Maxxer",         emoji: "💪", description: "Hit protein goal 3 days in a row",           hint: "Hit your protein goal 3 days running",          xpReward: 50 },
+  "professional-shitter":   { id: "professional-shitter",   name: "Professional Shitter",   emoji: "💩", description: "Log a meal with 40g+ fiber",                 hint: "Log a high-fiber meal (40g+)",                  xpReward: 40 },
+  "big-back":               { id: "big-back",               name: "Big Back",               emoji: "🍖", description: "Log 3 meals total",                          hint: "Log 3 total meals",                             xpReward: 30 },
+  "locked-tf-in":           { id: "locked-tf-in",           name: "Locked TF In",           emoji: "🔒", description: "Hit protein goal 5 days in a row",           hint: "5 consecutive protein goal days",               xpReward: 75 },
+  "glazer":                 { id: "glazer",                 name: "Glazer",                 emoji: "🫦", description: "React to posts from 8 different teammates",  hint: "React to 8 unique people's posts",              xpReward: 30 },
+  "unemployed":             { id: "unemployed",             name: "Unemployed",             emoji: "💬", description: "Send 15 chat messages",                      hint: "Chat 15 times in Bunch",                        xpReward: 30 },
+  "were-so-back":           { id: "were-so-back",           name: "We're So Back",          emoji: "🏃", description: "Log a meal after missing a day",             hint: "Come back after missing a day",                 xpReward: 35 },
+  "chronically-online":     { id: "chronically-online",     name: "Chronically Online",     emoji: "📱", description: "Open the app 7 days in a row",               hint: "Check in 7 consecutive days",                   xpReward: 50 },
+  "back-hurts":             { id: "back-hurts",             name: "Back Hurts",             emoji: "🏆", description: "Finish as top scorer in a competition",      hint: "Lead your bunch in a competition",              xpReward: 100 },
+  "meat-rider":             { id: "meat-rider",             name: "Meat Rider",             emoji: "🥩", description: "Share 10 meals with your bunch",             hint: "Share 10 total meals to the bunch feed",        xpReward: 60 },
+  "generational-carry":     { id: "generational-carry",     name: "Generational Carry",     emoji: "👑", description: "Lead your bunch in 2+ competitions",         hint: "Be the top scorer in 2 competitions",           xpReward: 100 },
+  "group-project-survivor": { id: "group-project-survivor", name: "Group Project Survivor", emoji: "😮‍💨", description: "Finish last place in a competition",         hint: "Survive a last-place finish",                   xpReward: 20 },
 };
 
 export const TITLE_THRESHOLDS = {
-  proteinMaxxer: 3,
-  lockedIn: 5,
-  fiberFanatic: 4,
-  certifiedFoodie: 3,
-  hypeMen: 8,
-  yapper: 15,
-  kitchenMenace: 5,
+  bigBack: 3,
+  lockedTfIn: 5,
+  glazer: 8,
+  unemployed: 15,
+  chronicallyOnline: 7,
+  meatRider: 10,
+  consecutiveCompetitionsLed: 2,
 } as const;
 
 // ── Rank system ────────────────────────────────────────────────────────────
@@ -325,6 +329,20 @@ export type Member = {
   announcementsEnabled?: boolean;
   /** Whether to include nutrition details on shared meal posts */
   showNutrition?: boolean;
+  /** Profile picture (data URL or remote URL) */
+  avatarUrl?: string | null;
+  /** Post IDs this member has reacted to (tracks unique reactions for Glazer) */
+  uniqueReactedPostIds?: string[];
+  /** Map of authorId → reaction count, for unique-author tracking */
+  reactionsPerAuthor?: Record<string, number>;
+  /** Number of consecutive sim-days the member has opened the app */
+  consecutiveVisitDays?: number;
+  /** Sim-day index of the member's last visit */
+  lastVisitDay?: number;
+  /** Number of competitions where this member was the top scorer */
+  competitionsLed?: number;
+  /** High-fiber meals logged (40g+ fiber per meal) */
+  highFiberMeals?: number;
   /** Classroom role assigned at session start */
   demoRoleId?: DemoRoleId;
   /** True after member has dismissed the reveal screen */
@@ -466,6 +484,7 @@ export type SquadView = {
     weeklyProtein?: number;
     weeklyFiber?: number;
     fiberTarget?: number;
+    avatarUrl?: string | null;
   }>;
   weeklyGoalDays: number;
   weeklyGoalTarget: number;
@@ -505,6 +524,8 @@ export type SquadView = {
   myXp?: number;
   /** Whether Bunch Bot announcements are enabled for the viewing member */
   myAnnouncementsEnabled?: boolean;
+  /** Progress toward each locked title for the viewing member */
+  myTitleProgress?: Partial<Record<TitleId, number>>;
   /** Current session phase */
   sessionPhase?: SessionPhase;
   /** Classroom role assigned to the viewing member */

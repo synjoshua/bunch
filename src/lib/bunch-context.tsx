@@ -98,6 +98,7 @@ type BunchState = {
   setAnnouncementsEnabled: (enabled: boolean) => Promise<void>;
   confirmReveal: () => Promise<void>;
   completeObjective: (objectiveId: string) => Promise<void>;
+  uploadAvatar: (imageData: string | null) => Promise<void>;
 };
 
 const STORAGE_KEY = "bunch-demo-identity";
@@ -515,6 +516,24 @@ export function BunchProvider({ children }: { children: ReactNode }) {
     }
   }, [applyState, memberId, sessionCode]);
 
+  const uploadAvatar = useCallback(
+    async (imageData: string | null) => {
+      if (!memberId) return;
+      try {
+        const res = await fetch("/api/avatar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionCode, memberId, imageData }),
+        });
+        const data = await parseJson(res);
+        applyState(data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not upload avatar");
+      }
+    },
+    [applyState, memberId, sessionCode],
+  );
+
   const completeObjective = useCallback(
     async (objectiveId: string) => {
       if (!memberId) return;
@@ -565,6 +584,7 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       setAnnouncementsEnabled,
       confirmReveal,
       completeObjective,
+      uploadAvatar,
     }),
     [
       screen,
@@ -597,6 +617,7 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       setAnnouncementsEnabled,
       confirmReveal,
       completeObjective,
+      uploadAvatar,
     ],
   );
 

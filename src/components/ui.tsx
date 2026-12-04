@@ -123,25 +123,32 @@ export function Avatar({
   color,
   size = "md",
   ring,
+  avatarUrl,
 }: {
   short: string;
   color: string;
   size?: "sm" | "md" | "lg";
   ring?: boolean;
+  avatarUrl?: string | null;
 }) {
   return (
     <div
       className={cn(
-        "inline-flex items-center justify-center rounded-full font-bold text-white shrink-0",
+        "inline-flex items-center justify-center rounded-full font-bold text-white shrink-0 overflow-hidden",
         size === "sm" && "h-8 w-8 text-[11px]",
         size === "md" && "h-10 w-10 text-xs",
         size === "lg" && "h-12 w-12 text-sm",
         ring &&
           "ring-2 ring-white/80 ring-offset-2 ring-offset-[var(--mist-deep)]",
       )}
-      style={{ backgroundColor: color }}
+      style={!avatarUrl ? { backgroundColor: color } : undefined}
     >
-      {short}
+      {avatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+      ) : (
+        short
+      )}
     </div>
   );
 }
@@ -149,12 +156,12 @@ export function Avatar({
 export function AvatarStack({
   members,
 }: {
-  members: Array<{ id: string; short: string; color: string }>;
+  members: Array<{ id: string; short: string; color: string; avatarUrl?: string | null }>;
 }) {
   return (
     <div className="flex -space-x-2">
       {members.slice(0, 4).map((m) => (
-        <Avatar key={m.id} short={m.short} color={m.color} size="sm" ring />
+        <Avatar key={m.id} short={m.short} color={m.color} size="sm" ring avatarUrl={m.avatarUrl} />
       ))}
       {members.length > 4 ? (
         <div className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--leaf-soft)] text-[10px] font-bold text-[var(--ink)] ring-2 ring-white/80 ring-offset-2 ring-offset-[var(--mist-deep)]">
