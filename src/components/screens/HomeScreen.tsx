@@ -632,19 +632,12 @@ function SimTimerChip({ simTime }: { simTime: SimTime }) {
 }
 
 function WeeklyGoalCard({ you }: { you: Member }) {
+  const isFiberGoal = (you.nutritionGoalType ?? "protein") === "fiber";
   const cfg = NUTRITION_GOALS[you.nutritionGoalType ?? "protein"];
-  const weeklyProtein = you.weeklyProtein ?? 0;
-  const weeklyFiber = you.weeklyFiber ?? 0;
-
-  const showProtein = cfg.weeklyProteinTarget > 0;
-  const showFiber = cfg.weeklyFiberTarget > 0;
-
-  const proteinPct = showProtein
-    ? Math.min(100, Math.round((weeklyProtein / cfg.weeklyProteinTarget) * 100))
-    : 0;
-  const fiberPct = showFiber
-    ? Math.min(100, Math.round((weeklyFiber / cfg.weeklyFiberTarget) * 100))
-    : 0;
+  const weekly = isFiberGoal ? (you.weeklyFiber ?? 0) : (you.weeklyProtein ?? 0);
+  const weeklyTarget = isFiberGoal ? cfg.weeklyFiberTarget : cfg.weeklyProteinTarget;
+  const pct = Math.min(100, Math.round((weekly / Math.max(1, weeklyTarget)) * 100));
+  const tone = isFiberGoal ? "purple" : "amber";
 
   return (
     <div className="mb-4 rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
@@ -656,35 +649,18 @@ function WeeklyGoalCard({ you }: { you: Member }) {
           <p className="mt-0.5 text-sm font-semibold text-[var(--ink)]">{cfg.label}</p>
         </div>
         <span className="rounded-full bg-[var(--lime)]/15 px-2.5 py-1 text-xs font-bold text-[var(--lime)]">
-          {showProtein && showFiber
-            ? `${Math.round((proteinPct + fiberPct) / 2)}%`
-            : showProtein
-              ? `${proteinPct}%`
-              : `${fiberPct}%`}
+          {pct}%
         </span>
       </div>
-      {showProtein && (
-        <div className="mt-3">
-          <div className="flex justify-between text-[11px] text-[var(--ink-muted)]">
-            <span>Protein</span>
-            <span className="font-semibold text-[var(--ink)]">
-              {weeklyProtein}g / {cfg.weeklyProteinTarget}g
-            </span>
-          </div>
-          <ProgressBar className="mt-1.5 h-2" value={weeklyProtein} max={cfg.weeklyProteinTarget} tone="amber" />
+      <div className="mt-3">
+        <div className="flex justify-between text-[11px] text-[var(--ink-muted)]">
+          <span>{isFiberGoal ? "Fiber" : "Protein"}</span>
+          <span className="font-semibold text-[var(--ink)]">
+            {weekly}g / {weeklyTarget}g
+          </span>
         </div>
-      )}
-      {showFiber && (
-        <div className="mt-2.5">
-          <div className="flex justify-between text-[11px] text-[var(--ink-muted)]">
-            <span>Fiber</span>
-            <span className="font-semibold text-[var(--ink)]">
-              {weeklyFiber}g / {cfg.weeklyFiberTarget}g
-            </span>
-          </div>
-          <ProgressBar className="mt-1.5 h-2" value={weeklyFiber} max={cfg.weeklyFiberTarget} tone="purple" />
-        </div>
-      )}
+        <ProgressBar className="mt-1.5 h-2" value={weekly} max={weeklyTarget} tone={tone} />
+      </div>
     </div>
   );
 }
@@ -712,10 +688,11 @@ export function HomeScreen() {
   const rank = rankFromRp(squad.rankRp ?? DEFAULT_RANK_RP);
   const people = squad.members.filter((m) => !m.isBot);
   const firstName = you.name.split(" ")[0];
-  const proteinRemaining = Math.max(0, you.proteinTarget - you.personalProtein);
-  const proteinPct = Math.round(
-    Math.min(100, (you.personalProtein / Math.max(1, you.proteinTarget)) * 100),
-  );
+  const isFiberGoal = you.nutritionGoalType === "fiber";
+  const dailyValue = isFiberGoal ? (you.personalFiber ?? 0) : you.personalProtein;
+  const dailyMax = isFiberGoal ? (you.fiberTarget ?? 25) : you.proteinTarget;
+  const dailyRemaining = Math.max(0, dailyMax - dailyValue);
+  const proteinPct = Math.round(Math.min(100, (dailyValue / Math.max(1, dailyMax)) * 100));
   const timeLeft = timeLeftLabel(squad.competitionEndsAt);
 
   const showLeaderboard =
@@ -793,8 +770,8 @@ export function HomeScreen() {
             {/* Circular ring */}
             <div className="relative shrink-0">
               <ProteinRing
-                value={you.personalProtein}
-                max={you.proteinTarget}
+                value={dailyValue}
+                max={dailyMax}
                 size={80}
               />
               <div className="absolute inset-0 flex items-center justify-center">
@@ -814,13 +791,15 @@ export function HomeScreen() {
 
             {/* Text */}
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-[var(--ink-muted)]">Today&apos;s protein</p>
+              <p className="text-xs text-[var(--ink-muted)]">
+                {isFiberGoal ? "Today’s fiber" : "Today’s protein"}
+              </p>
               <p className="mt-1 text-3xl font-bold leading-none text-[var(--ink)]">
-                {you.personalProtein}
+                {dailyValue}
                 <span className="text-base font-normal text-[var(--ink-faint)]">g</span>
               </p>
               <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                of {you.proteinTarget}g target
+                of {dailyMax}g target
               </p>
               <div className="mt-2.5 flex items-center gap-3">
                 {you.goalDayComplete ? (
@@ -833,7 +812,7 @@ export function HomeScreen() {
                   </span>
                 ) : (
                   <span className="text-xs text-[var(--ink-muted)]">
-                    {proteinRemaining}g to go
+                    {dailyRemaining}g to go
                   </span>
                 )}
                 {you.mealLogged && (

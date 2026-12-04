@@ -103,6 +103,17 @@ function ensureSession(code: string): Session {
   if (typeof session.demoStarted !== "boolean") {
     session.demoStarted = false;
   }
+  // Migrate legacy "balanced" goal → protein or fiber (deterministic by join order)
+  const balancedMembers = Object.values(session.members)
+    .filter((m) => (m.nutritionGoalType as string) === "balanced")
+    .sort((a, b) => a.joinedAt - b.joinedAt);
+  if (balancedMembers.length > 0) {
+    balancedMembers.forEach((m, i) => {
+      m.nutritionGoalType = i % 2 === 0 ? "protein" : "fiber";
+      m.fiberTarget = m.nutritionGoalType === "fiber" ? NUTRITION_GOALS.fiber.dailyFiberTarget : 0;
+    });
+    saveStore(store);
+  }
   return session;
 }
 
@@ -195,17 +206,10 @@ function individualScore(m: Member): number {
 }
 
 function weeklyIndividualScore(m: Member): number {
-  const goalType = m.nutritionGoalType ?? "protein";
-  const cfg = NUTRITION_GOALS[goalType];
-  const scores: number[] = [];
-  if (cfg.weeklyProteinTarget > 0) {
-    scores.push(Math.min(100, (((m.weeklyProtein ?? 0) / cfg.weeklyProteinTarget) * 100)));
+  if ((m.nutritionGoalType ?? "protein") === "fiber") {
+    return Math.min(100, (((m.weeklyFiber ?? 0) / NUTRITION_GOALS.fiber.weeklyFiberTarget) * 100));
   }
-  if (cfg.weeklyFiberTarget > 0) {
-    scores.push(Math.min(100, (((m.weeklyFiber ?? 0) / cfg.weeklyFiberTarget) * 100)));
-  }
-  if (scores.length === 0) return 0;
-  return scores.reduce((a, b) => a + b, 0) / scores.length;
+  return Math.min(100, (((m.weeklyProtein ?? 0) / NUTRITION_GOALS.protein.weeklyProteinTarget) * 100));
 }
 
 function bunchScoreFor(squad: Squad, session: Session): number {
@@ -386,7 +390,9 @@ function announceGoalReached(session: Session, squad: Squad, member: Member) {
     authorName: "Bunch Bot",
     authorShort: "B",
     authorColor: "#dfff83",
-    text: `${member.name} hit their daily protein goal! 💪 Keep the streak going.`,
+    text: member.nutritionGoalType === "fiber"
+      ? `${member.name} hit their daily fiber goal! 🌿 Keep the streak going.`
+      : `${member.name} hit their daily protein goal! 💪 Keep the streak going.`,
     kind: "system",
     announcementType: "goal-reached",
   });
@@ -833,6 +839,7 @@ export function logMeal(input: {
   const fiberLogged = Math.max(0, Math.min(50, Math.round(input.fiber ?? 0)));
   if (fiberLogged > 0) {
     member.weeklyFiber = (member.weeklyFiber ?? 0) + fiberLogged;
+    member.personalFiber = (member.personalFiber ?? 0) + fiberLogged;
   }
   if (fiberLogged >= 40) {
     member.highFiberMeals = (member.highFiberMeals ?? 0) + 1;
@@ -847,16 +854,22 @@ export function logMeal(input: {
   // Every logged plate moves table progress (demo-visible feedback)
   bumpTableProgress(squad, session, 1);
 
+  const isFiberGoal = (member.nutritionGoalType ?? "protein") === "fiber";
   let justCompletedGoal = false;
-  if (!member.goalDayComplete && member.personalProtein >= member.proteinTarget) {
-    member.goalDayComplete = true;
-    justCompletedGoal = true;
-    member.goalDaysDone = Math.min(
-      member.goalDaysPlanned,
-      member.goalDaysDone + 1,
-    );
-    if (wasFirstLogToday) {
-      member.consecutiveLogDays = (member.consecutiveLogDays ?? 0) + 1;
+  if (!member.goalDayComplete) {
+    const goalHit = isFiberGoal
+      ? (member.personalFiber ?? 0) >= (member.fiberTarget ?? NUTRITION_GOALS.fiber.dailyFiberTarget)
+      : member.personalProtein >= member.proteinTarget;
+    if (goalHit) {
+      member.goalDayComplete = true;
+      justCompletedGoal = true;
+      member.goalDaysDone = Math.min(
+        member.goalDaysPlanned,
+        member.goalDaysDone + 1,
+      );
+      if (wasFirstLogToday) {
+        member.consecutiveLogDays = (member.consecutiveLogDays ?? 0) + 1;
+      }
     }
   }
 
@@ -1337,6 +1350,7 @@ export function advanceWeek(sessionCode: string, memberId: string) {
       m.consecutiveLogDays = 0;
     }
     m.personalProtein = m.isBot ? m.proteinTarget : 40;
+    m.personalFiber = 0;
     m.goalDayComplete = m.isBot;
     m.mealLogged = m.isBot;
     m.sharedQuestToday = false;
@@ -1561,6 +1575,7 @@ export function startNewCompetitionPeriod(sessionCode: string) {
       const m = session.members[id];
       if (!m) continue;
       m.personalProtein = m.isBot ? m.proteinTarget : 40;
+      m.personalFiber = 0;
       m.goalDayComplete = m.isBot;
       m.mealLogged = m.isBot;
       m.sharedQuestToday = false;
@@ -2867,18 +2882,21 @@ function insertBackgroundMeals(session: Session, day: number) {
     if (session.simDayMealsInserted?.[key]) continue;
     if (!session.simDayMealsInserted) session.simDayMealsInserted = {};
     session.simDayMealsInserted[key] = true;
-    const goalType = member.nutritionGoalType ?? "protein";
-    const cfg = NUTRITION_GOALS[goalType];
-    if (cfg.dailyProteinTarget > 0) {
-      member.personalProtein = (member.personalProtein ?? 0) + bgMeal.protein;
-      member.weeklyProtein = (member.weeklyProtein ?? 0) + bgMeal.protein;
-    }
-    if (cfg.dailyFiberTarget > 0) {
-      member.weeklyFiber = (member.weeklyFiber ?? 0) + bgMeal.fiber;
+    const isFiberGoal = (member.nutritionGoalType ?? "protein") === "fiber";
+    // Always track protein for everyone
+    member.personalProtein = (member.personalProtein ?? 0) + bgMeal.protein;
+    member.weeklyProtein = (member.weeklyProtein ?? 0) + bgMeal.protein;
+    // Track fiber for everyone; only counts toward goal for fiber-goal users
+    member.weeklyFiber = (member.weeklyFiber ?? 0) + bgMeal.fiber;
+    if (bgMeal.fiber > 0) {
+      member.personalFiber = (member.personalFiber ?? 0) + bgMeal.fiber;
     }
     member.backgroundMealCount = (member.backgroundMealCount ?? 0) + 1;
-    if (cfg.dailyProteinTarget > 0 && member.personalProtein >= member.proteinTarget) {
-      if (!member.goalDayComplete) {
+    if (!member.goalDayComplete) {
+      const goalHit = isFiberGoal
+        ? (member.personalFiber ?? 0) >= (member.fiberTarget ?? NUTRITION_GOALS.fiber.dailyFiberTarget)
+        : member.personalProtein >= member.proteinTarget;
+      if (goalHit) {
         member.goalDayComplete = true;
         member.goalDaysDone = (member.goalDaysDone ?? 0) + 1;
       }
@@ -2991,6 +3009,7 @@ export function advanceSimDay(sessionCode: string): { ok: boolean; simTime: SimT
       const member = session.members[memberId];
       if (!member || member.isBot) continue;
       member.personalProtein = 0;
+      member.personalFiber = 0;
       member.goalDayComplete = false;
       member.mealLogged = false;
       member.sharedQuestToday = false;
@@ -3025,9 +3044,9 @@ const TEAM_ROLES: DemoRoleId[][] = [
 ];
 
 const TEAM_GOAL_PATTERNS: NutritionGoalType[][] = [
-  ["protein", "protein", "balanced", "protein", "fiber"],
-  ["protein", "fiber", "protein", "balanced", "protein"],
-  ["protein", "fiber", "balanced", "protein", "fiber"],
+  ["protein", "fiber", "protein", "fiber", "protein"],
+  ["fiber",   "protein", "fiber", "protein", "fiber"],
+  ["protein", "fiber", "protein", "fiber", "protein"],
 ];
 
 /** Assign all lobby members to teams (A/B/C) of SQUAD_SIZE, give each a role, advance to reveal phase. */

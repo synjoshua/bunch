@@ -6,7 +6,7 @@ import { type MealSaveResult, useBunch } from "@/lib/bunch-context";
 import { fileToMealDataUrl } from "@/lib/image";
 import { CLASSROOM_SAMPLE_MEALS, NUTRITION_GOALS } from "@/lib/types";
 import { ImagePlus, Loader2, Sparkles } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Macros = {
   name: string;
@@ -45,13 +45,25 @@ export function LogMealScreen() {
   const [aiEstimate, setAiEstimate] = useState<number | null>(null);
   const [resultState, setResultState] = useState<ResultState | null>(null);
 
+  // Scroll phone-scroll container to top when results appear
+  useEffect(() => {
+    if (!resultState) return;
+    document.querySelector(".phone-scroll")?.scrollTo({ top: 0, behavior: "instant" });
+  }, [resultState]);
+
   if (!you) return null;
 
   const goalType = you.nutritionGoalType;
-  const showFiber = goalType === "fiber";
+  const isFiberGoal = goalType === "fiber";
+  const showFiber = isFiberGoal;
   const goalCfg = goalType ? NUTRITION_GOALS[goalType] : null;
   const projected = you.personalProtein + protein;
-  const willComplete = !you.goalDayComplete && projected >= you.proteinTarget;
+  const projectedFiber = (you.personalFiber ?? 0) + fiber;
+  const willComplete = !you.goalDayComplete && (
+    isFiberGoal
+      ? projectedFiber >= (you.fiberTarget ?? 25)
+      : projected >= you.proteinTarget
+  );
   const shareLocked = you.sharedQuestToday;
   const plausibilityWarning =
     aiSource === "ai" && aiEstimate !== null && protein > aiEstimate * 1.6;
@@ -179,6 +191,7 @@ export function LogMealScreen() {
               onClick={() => {
                 setName(meal.name);
                 setProtein(meal.protein);
+                if (meal.fiber) setFiber(meal.fiber);
                 setCarbs(meal.carbs);
                 setFat(meal.fat);
                 setCalories(meal.calories);
@@ -200,7 +213,7 @@ export function LogMealScreen() {
                 {meal.name}
               </p>
               <p className="mt-0.5 text-[10px] font-bold text-[var(--lime)]">
-                {meal.protein}g protein
+                {isFiberGoal && meal.fiber ? `${meal.fiber}g fiber` : `${meal.protein}g protein`}
               </p>
             </button>
           ))}
@@ -360,8 +373,8 @@ export function LogMealScreen() {
             )}
             <p className="mt-2 text-xs text-[var(--ink-muted)]">
               After save:{" "}
-              {Math.min(projected, you.proteinTarget + 40)}g / {you.proteinTarget}g
-              {willComplete ? " · completes your goal-day" : ""}
+              {Math.min(projected, you.proteinTarget + 40)}g / {you.proteinTarget}g protein
+              {!isFiberGoal && willComplete ? " · completes your goal-day" : ""}
             </p>
           </div>
 
@@ -369,7 +382,7 @@ export function LogMealScreen() {
             <div>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--ink-faint)]">
-                  Fiber → {goalCfg?.label}
+                  Fiber → daily goal
                 </span>
                 <span className="font-display text-2xl text-[var(--ink)]">
                   {fiber}
@@ -392,7 +405,8 @@ export function LogMealScreen() {
                 <span>40g</span>
               </div>
               <p className="mt-2 text-xs text-[var(--ink-muted)]">
-                Weekly fiber: {(you.weeklyFiber ?? 0) + fiber}g / {goalCfg?.weeklyFiberTarget ?? 175}g
+                Today: {(you.personalFiber ?? 0) + fiber}g / {you.fiberTarget ?? 25}g fiber
+                {isFiberGoal && willComplete ? " · completes your goal-day" : ""}
               </p>
             </div>
           )}
