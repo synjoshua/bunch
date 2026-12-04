@@ -69,7 +69,7 @@ export function JoinScreen() {
         </label>
         <label className="block">
           <span className="mb-1.5 block text-xs font-semibold text-[var(--ink-faint)]">
-            Bunch code
+            Session code
           </span>
           <input
             value={code}

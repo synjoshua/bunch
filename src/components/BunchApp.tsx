@@ -9,6 +9,7 @@ import { ProfileScreen } from "@/components/screens/ProfileScreen";
 import { QuestScreen } from "@/components/screens/QuestScreen";
 import { RankScreen } from "@/components/screens/RankScreen";
 import { RecapScreen } from "@/components/screens/RecapScreen";
+import { RevealScreen } from "@/components/screens/RevealScreen";
 import { WaitingRoomScreen } from "@/components/screens/WaitingRoomScreen";
 import { RankBadge } from "@/components/RankBadge";
 import { BunchProvider, useBunch } from "@/lib/bunch-context";
@@ -207,7 +208,7 @@ function Shell() {
     scrollRef.current?.scrollTo({ top: 0, behavior: "instant" });
   }, [screen]);
   const showNav =
-    Boolean(memberId) && screen !== "join" && screen !== "waiting";
+    Boolean(memberId) && screen !== "join" && screen !== "waiting" && screen !== "reveal";
 
   const items: Array<{
     id: string;
@@ -260,6 +261,7 @@ function Shell() {
       <div ref={scrollRef} className="phone-scroll">
         {screen === "join" && <JoinScreen />}
         {screen === "waiting" && <WaitingRoomScreen />}
+        {screen === "reveal" && <RevealScreen />}
         {screen === "home" && <HomeScreen />}
         {screen === "log" && <LogMealScreen />}
         {screen === "quest" && <QuestScreen />}

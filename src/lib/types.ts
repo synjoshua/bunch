@@ -270,6 +270,12 @@ export type Member = {
   announcementsEnabled?: boolean;
   /** Whether to include nutrition details on shared meal posts */
   showNutrition?: boolean;
+  /** Classroom role assigned at session start */
+  demoRoleId?: DemoRoleId;
+  /** True after member has dismissed the reveal screen */
+  revealSeen?: boolean;
+  /** Per-member objective progress */
+  objectives?: DemoObjective[];
 };
 
 export type Squad = {
@@ -346,6 +352,10 @@ export type Session = {
   facilitatorKey?: string;
   /** True during rehearsal runs — indicates a practice session */
   rehearsalMode?: boolean;
+  /** Classroom session phase: lobby → reveal → play → results */
+  phase?: SessionPhase;
+  /** Member IDs waiting in the lobby (not yet assigned to squads) */
+  lobbyMemberIds?: string[];
 };
 
 export type SquadView = {
@@ -408,6 +418,14 @@ export type SquadView = {
   myXp?: number;
   /** Whether Bunch Bot announcements are enabled for the viewing member */
   myAnnouncementsEnabled?: boolean;
+  /** Current session phase */
+  sessionPhase?: SessionPhase;
+  /** Classroom role assigned to the viewing member */
+  myDemoRole?: DemoRoleDef | null;
+  /** Objectives for the viewing member */
+  myObjectives?: DemoObjective[];
+  /** Names of members currently in the lobby */
+  lobbyMembers?: string[];
 };
 
 export type LiveSquadCard = {
@@ -430,13 +448,170 @@ export type LiveSquadCard = {
   integrityStatus?: "ok" | "under-review" | "disqualified";
 };
 
+// ── Classroom / Demo role system ──────────────────────────────────────────
+
+export type SessionPhase = "lobby" | "reveal" | "play" | "results";
+
+export type DemoRoleId =
+  | "protein-tracker"
+  | "meal-photographer"
+  | "hype-captain"
+  | "quest-keeper"
+  | "streak-holder";
+
+export type DemoObjective = {
+  id: string;
+  text: string;
+  done: boolean;
+};
+
+export type DemoRoleDef = {
+  id: DemoRoleId;
+  name: string;
+  emoji: string;
+  description: string;
+  objectives: Omit<DemoObjective, "done">[];
+};
+
+export const DEMO_ROLES: DemoRoleDef[] = [
+  {
+    id: "protein-tracker",
+    name: "Protein Tracker",
+    emoji: "💪",
+    description: "You own the protein numbers. Log meals and push the bunch toward the daily goal.",
+    objectives: [
+      { id: "log-meal", text: "Log a meal with 30g+ protein" },
+      { id: "hit-goal", text: "Hit your personal protein goal" },
+      { id: "check-scores", text: "Check your bunch's score on the leaderboard" },
+    ],
+  },
+  {
+    id: "meal-photographer",
+    name: "Meal Photographer",
+    emoji: "📸",
+    description: "Document every plate. Add a photo so the AI can estimate macros.",
+    objectives: [
+      { id: "add-photo", text: "Add a photo when logging your meal" },
+      { id: "share-plate", text: "Share your plate to the bunch feed" },
+      { id: "react-post", text: "React to a teammate's meal post" },
+    ],
+  },
+  {
+    id: "hype-captain",
+    name: "Hype Captain",
+    emoji: "🔥",
+    description: "Keep energy high. Send hype messages and react to your team's wins.",
+    objectives: [
+      { id: "send-chat", text: "Send a message in bunch chat" },
+      { id: "react-post", text: "React with 🔥 to 2 teammate posts" },
+      { id: "log-meal", text: "Log a meal to keep the team momentum" },
+    ],
+  },
+  {
+    id: "quest-keeper",
+    name: "Quest Keeper",
+    emoji: "📋",
+    description: "Drive the shared quest. Make sure the bunch hits the sharing target.",
+    objectives: [
+      { id: "share-plate", text: "Share your meal to the bunch quest" },
+      { id: "check-quest", text: "Check how many meals are on the quest board" },
+      { id: "log-meal", text: "Log a second meal later in the day" },
+    ],
+  },
+  {
+    id: "streak-holder",
+    name: "Streak Holder",
+    emoji: "🔒",
+    description: "Protect the team's consistency streak. Log early and encourage others.",
+    objectives: [
+      { id: "log-meal", text: "Log a meal within the first 10 minutes" },
+      { id: "hit-goal", text: "Complete your daily protein goal" },
+      { id: "send-chat", text: "Post a check-in in bunch chat" },
+    ],
+  },
+];
+
+export type SampleMealDef = {
+  key: string;
+  name: string;
+  protein: number;
+  carbs: number;
+  fat: number;
+  calories: number;
+  image: string;
+  note: string;
+};
+
+export const CLASSROOM_SAMPLE_MEALS: SampleMealDef[] = [
+  {
+    key: "chicken-bowl",
+    name: "Chicken quinoa bowl",
+    protein: 38,
+    carbs: 45,
+    fat: 12,
+    calories: 440,
+    image: "https://images.unsplash.com/photo-1512058564366-18510be2db19?w=600&h=400&fit=crop",
+    note: "High-protein lunch staple. Quinoa + grilled chicken.",
+  },
+  {
+    key: "greek-yogurt",
+    name: "Greek yogurt parfait",
+    protein: 28,
+    carbs: 32,
+    fat: 5,
+    calories: 285,
+    image: "https://images.unsplash.com/photo-1488477181946-6428a0291777?w=400&h=300&fit=crop",
+    note: "Quick breakfast with granola and berries.",
+  },
+  {
+    key: "tofu-wrap",
+    name: "Tofu scramble wrap",
+    protein: 31,
+    carbs: 38,
+    fat: 14,
+    calories: 398,
+    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
+    note: "Plant-based protein that holds well for meal prep.",
+  },
+  {
+    key: "turkey-chili",
+    name: "Turkey chili",
+    protein: 36,
+    carbs: 28,
+    fat: 10,
+    calories: 346,
+    image: "https://images.unsplash.com/photo-1455619452474-d2be8b1e70cd?w=400&h=300&fit=crop",
+    note: "Freezes great — batch cook for the whole week.",
+  },
+  {
+    key: "salmon-rice",
+    name: "Salmon + brown rice",
+    protein: 42,
+    carbs: 48,
+    fat: 16,
+    calories: 500,
+    image: "https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=400&h=300&fit=crop",
+    note: "Omega-3s plus complex carbs — post-workout favorite.",
+  },
+  {
+    key: "eggs-avocado",
+    name: "Eggs & avocado toast",
+    protein: 22,
+    carbs: 30,
+    fat: 20,
+    calories: 384,
+    image: "https://images.unsplash.com/photo-1525351484163-7529414344d8?w=400&h=300&fit=crop",
+    note: "Healthy fats keep you full through the morning.",
+  },
+];
+
 /** Legacy alias */
 export const GOLD_GIFT_AMOUNT = 3;
 
 export const QUEST_TARGET = 12;
 export const GOAL_DAYS_PER_PERSON = 5;
-export const SQUAD_SIZE = 4;
-export const SQUAD_MAX = 5;
+export const SQUAD_SIZE = 5;
+export const SQUAD_MAX = 6;
 export const DEFAULT_PROTEIN_TARGET = 120;
 export const DEFAULT_SESSION_CODE = "BUNCH";
 export const SEASON_WEEKS = 4;

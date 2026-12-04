@@ -15,8 +15,10 @@ import {
   DEFAULT_SESSION_CODE,
   SAMPLE_MEALS,
   rankFromRp,
+  type DemoObjective,
   type FullRank,
   type Member,
+  type SessionPhase,
   type SquadView,
   type TitleId,
 } from "./types";
@@ -33,6 +35,7 @@ export type MealSaveResult = {
 export type Screen =
   | "join"
   | "waiting"
+  | "reveal"
   | "home"
   | "log"
   | "quest"
@@ -47,6 +50,8 @@ type SessionStats = {
   squadCount: number;
   capacityHint: string;
   demoStarted: boolean;
+  sessionPhase?: SessionPhase;
+  lobbyCount?: number;
 };
 
 type BunchState = {
@@ -82,6 +87,8 @@ type BunchState = {
   equipTitle: (titleId: TitleId | null) => Promise<void>;
   reactToPost: (postId: string, emoji: string) => Promise<void>;
   setAnnouncementsEnabled: (enabled: boolean) => Promise<void>;
+  confirmReveal: () => Promise<void>;
+  completeObjective: (objectiveId: string) => Promise<void>;
 };
 
 const STORAGE_KEY = "bunch-demo-identity";
@@ -112,18 +119,18 @@ export function BunchProvider({ children }: { children: ReactNode }) {
     (data: {
       sessionCode: string;
       you: Member;
-      squad: SquadView;
+      squad: SquadView | null;
       sessionStats: SessionStats;
-      leaderboardPosition?: number;
-      leaderboardTotal?: number;
+      leaderboardPosition?: number | null;
+      leaderboardTotal?: number | null;
     }) => {
       setSessionCode(data.sessionCode);
       setYou(data.you);
       setSquad(data.squad);
       setSessionStats(data.sessionStats);
       setMemberId(data.you.id);
-      if (data.leaderboardPosition !== undefined) setLeaderboardPosition(data.leaderboardPosition);
-      if (data.leaderboardTotal !== undefined) setLeaderboardTotal(data.leaderboardTotal);
+      if (data.leaderboardPosition !== undefined) setLeaderboardPosition(data.leaderboardPosition ?? null);
+      if (data.leaderboardTotal !== undefined) setLeaderboardTotal(data.leaderboardTotal ?? null);
       setError(null);
     },
     [],
@@ -182,12 +189,27 @@ export function BunchProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!memberId || !sessionStats) return;
-    if (!sessionStats.demoStarted && screen !== "join" && screen !== "waiting") {
-      setScreen("waiting");
+    const phase = sessionStats.sessionPhase;
+
+    if (phase === "lobby" || (!sessionStats.demoStarted && !phase)) {
+      if (screen !== "join" && screen !== "waiting") {
+        setScreen("waiting");
+      }
       return;
     }
-    if (sessionStats.demoStarted && screen === "waiting") {
+
+    if (phase === "reveal" && screen === "waiting") {
+      setScreen("reveal");
+      return;
+    }
+
+    if ((phase === "play" || sessionStats.demoStarted) && screen === "waiting") {
       setScreen("home");
+      return;
+    }
+
+    if ((phase === "play" || sessionStats.demoStarted) && screen === "reveal") {
+      // Stay on reveal — user must dismiss it themselves
     }
   }, [memberId, screen, sessionStats]);
 
@@ -443,6 +465,40 @@ export function BunchProvider({ children }: { children: ReactNode }) {
     [applyState, memberId, sessionCode],
   );
 
+  const confirmReveal = useCallback(async () => {
+    if (!memberId) return;
+    try {
+      const res = await fetch("/api/classroom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reveal-seen", sessionCode, memberId }),
+      });
+      const data = await parseJson(res);
+      applyState(data);
+      setScreen("home");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not confirm reveal");
+    }
+  }, [applyState, memberId, sessionCode]);
+
+  const completeObjective = useCallback(
+    async (objectiveId: string) => {
+      if (!memberId) return;
+      try {
+        const res = await fetch("/api/classroom", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "complete-objective", sessionCode, memberId, objectiveId }),
+        });
+        const data = await parseJson(res);
+        applyState(data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not update objective");
+      }
+    },
+    [applyState, memberId, sessionCode],
+  );
+
   const value = useMemo(
     () => ({
       screen,
@@ -469,6 +525,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       equipTitle,
       reactToPost,
       setAnnouncementsEnabled,
+      confirmReveal,
+      completeObjective,
     }),
     [
       screen,
@@ -495,6 +553,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       equipTitle,
       reactToPost,
       setAnnouncementsEnabled,
+      confirmReveal,
+      completeObjective,
     ],
   );
 

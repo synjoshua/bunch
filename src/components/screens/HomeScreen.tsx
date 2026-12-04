@@ -9,6 +9,8 @@ import {
   SAMPLE_MEALS,
   TITLES,
   rankFromRp,
+  type DemoObjective,
+  type DemoRoleDef,
   type Member,
   type SquadView,
 } from "@/lib/types";
@@ -545,6 +547,71 @@ function SoloFeedCard({
   );
 }
 
+// ── Objectives banner ──────────────────────────────────────────────────────
+
+function ObjectivesBanner({
+  role,
+  objectives,
+  onComplete,
+}: {
+  role: DemoRoleDef;
+  objectives: DemoObjective[];
+  onComplete: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const done = objectives.filter((o) => o.done).length;
+  const allDone = done === objectives.length;
+
+  return (
+    <div className="mb-4 rounded-[20px] border border-[var(--line)] bg-[var(--surface)]">
+      <button
+        type="button"
+        className="flex w-full items-center gap-3 px-4 py-3 text-left"
+        onClick={() => setExpanded((e) => !e)}
+      >
+        <span className="text-xl">{role.emoji}</span>
+        <div className="flex-1">
+          <p className="text-sm font-bold text-[var(--ink)]">{role.name}</p>
+          <p className="text-xs text-[var(--ink-muted)]">
+            {allDone ? "All done!" : `${done}/${objectives.length} objectives`}
+          </p>
+        </div>
+        <span className="text-xs text-[var(--ink-faint)]">{expanded ? "▲" : "▼"}</span>
+      </button>
+      {expanded && (
+        <div className="border-t border-[var(--line)] px-4 pb-3 pt-2 space-y-2">
+          {objectives.map((obj) => (
+            <button
+              key={obj.id}
+              type="button"
+              disabled={obj.done}
+              onClick={() => onComplete(obj.id)}
+              className="flex w-full items-start gap-2.5 text-left"
+            >
+              <span
+                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-bold transition-colors ${
+                  obj.done
+                    ? "border-[var(--lime)] bg-[var(--lime)] text-[var(--ink-on-bright)]"
+                    : "border-[var(--line)] text-transparent"
+                }`}
+              >
+                ✓
+              </span>
+              <p
+                className={`text-sm leading-snug ${
+                  obj.done ? "line-through text-[var(--ink-faint)]" : "text-[var(--ink)]"
+                }`}
+              >
+                {obj.text}
+              </p>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main screen ────────────────────────────────────────────────────────────
 
 export function HomeScreen() {
@@ -559,6 +626,7 @@ export function HomeScreen() {
     sendChat,
     loading,
     reactToPost,
+    completeObjective,
   } = useBunch();
   const [chatDraft, setChatDraft] = useState("");
 
@@ -631,6 +699,15 @@ export function HomeScreen() {
           onRecap={() => goTo("recap")}
         />
       </div>
+
+      {/* ── OBJECTIVES BANNER ───────────────────────────────────── */}
+      {squad.myDemoRole && squad.myObjectives && squad.myObjectives.length > 0 && (
+        <ObjectivesBanner
+          role={squad.myDemoRole}
+          objectives={squad.myObjectives}
+          onComplete={(id) => void completeObjective(id)}
+        />
+      )}
 
       {/* ── PROTEIN CARD ────────────────────────────────────────── */}
       <div className="pb-4">

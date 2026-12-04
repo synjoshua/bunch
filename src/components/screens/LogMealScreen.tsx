@@ -4,6 +4,7 @@ import { type BeforeSnapshot, MealFlagged, type MealInfo, MealResults } from "@/
 import { ArrowIcon, Button, ScreenHeader, SectionCard } from "@/components/ui";
 import { type MealSaveResult, useBunch } from "@/lib/bunch-context";
 import { fileToMealDataUrl } from "@/lib/image";
+import { CLASSROOM_SAMPLE_MEALS } from "@/lib/types";
 import { ImagePlus, Loader2, Sparkles } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -159,6 +160,45 @@ export function LogMealScreen() {
         subtitle="Every plate counts, whatever you're eating."
         onBack={() => goTo("home")}
       />
+
+      {/* Quick-pick sample meals */}
+      <div className="mb-4">
+        <p className="mb-2 text-xs font-semibold text-[var(--ink-faint)]">Quick pick</p>
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {CLASSROOM_SAMPLE_MEALS.map((meal) => (
+            <button
+              key={meal.key}
+              type="button"
+              onClick={() => {
+                setName(meal.name);
+                setProtein(meal.protein);
+                setCarbs(meal.carbs);
+                setFat(meal.fat);
+                setCalories(meal.calories);
+                setAiNote(meal.note);
+                setAiSource("demo");
+                setAiEstimate(meal.protein);
+                setPhotoUrl(meal.image);
+              }}
+              className="flex shrink-0 flex-col items-start rounded-[18px] border border-[var(--line)] bg-[var(--surface)] p-2 text-left transition-colors active:bg-[var(--card)]"
+              style={{ width: 120 }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={meal.image}
+                alt={meal.name}
+                className="h-16 w-full rounded-[12px] object-cover"
+              />
+              <p className="mt-1.5 text-[11px] font-semibold leading-snug text-[var(--ink)]">
+                {meal.name}
+              </p>
+              <p className="mt-0.5 text-[10px] font-bold text-[var(--lime)]">
+                {meal.protein}g protein
+              </p>
+            </button>
+          ))}
+        </div>
+      </div>
 
       <SectionCard className="overflow-hidden">
         <div className="relative aspect-[4/3] bg-[var(--leaf-soft)]">

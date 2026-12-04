@@ -41,6 +41,14 @@ type Board = {
   eventLog: EventEntry[];
 };
 
+type LobbyState = {
+  sessionCode: string;
+  phase: string;
+  lobbyCount: number;
+  lobbyNames: string[];
+  demoStarted: boolean;
+};
+
 function msToTime(ms: number) {
   if (ms <= 0) return "00:00";
   const h = Math.floor(ms / 3_600_000);
@@ -54,6 +62,7 @@ export default function FacilitatorPage() {
   const [code, setCode] = useState(DEFAULT_SESSION_CODE);
   const [facilitatorKey, setFacilitatorKey] = useState("");
   const [board, setBoard] = useState<Board | null>(null);
+  const [lobby, setLobby] = useState<LobbyState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [acting, setActing] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -75,6 +84,13 @@ export default function FacilitatorPage() {
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load");
+    }
+    try {
+      const res2 = await fetch(`/api/classroom?session=${encodeURIComponent(sessionCode)}`);
+      const data2 = await res2.json();
+      if (res2.ok) setLobby(data2 as LobbyState);
+    } catch {
+      // lobby state is optional
     }
   };
 
@@ -99,6 +115,29 @@ export default function FacilitatorPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Action failed");
       setBoard(data as Board);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Action failed");
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const actClassroom = async (action: string) => {
+    setActing(`classroom-${action}`);
+    try {
+      const res = await fetch("/api/classroom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, sessionCode: code }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Action failed");
+      if (action === "init-lobby") {
+        setLobby({ sessionCode: code, phase: "lobby", lobbyCount: 0, lobbyNames: [], demoStarted: false });
+      } else if (action === "start") {
+        setBoard(data as Board);
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Action failed");
@@ -213,6 +252,61 @@ export default function FacilitatorPage() {
             )}
             <CtrlBtn label="Reset session" action="reset" acting={acting} onAct={act} danger />
           </div>
+        </div>
+
+        {/* Classroom mode */}
+        <div className="mt-3 rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[var(--ink-faint)]">Classroom mode</p>
+            {lobby && (
+              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                lobby.phase === "lobby" ? "bg-[var(--lime)]/20 text-[var(--lime)]" :
+                lobby.phase === "reveal" ? "bg-blue-500/20 text-blue-400" :
+                lobby.phase === "play" ? "bg-[var(--lime)]/30 text-[var(--lime)]" : "bg-white/10 text-[var(--ink-faint)]"
+              }`}>
+                {lobby.phase?.toUpperCase()}
+              </span>
+            )}
+          </div>
+
+          {lobby?.phase === "lobby" && (
+            <div className="mt-3 rounded-[16px] bg-[var(--surface)] px-4 py-3">
+              <p className="text-sm font-bold text-[var(--ink)]">
+                {lobby.lobbyCount} player{lobby.lobbyCount === 1 ? "" : "s"} in lobby
+              </p>
+              {lobby.lobbyNames.length > 0 && (
+                <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                  {lobby.lobbyNames.join(" · ")}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(!lobby || (lobby.phase !== "lobby" && lobby.phase !== "reveal" && lobby.phase !== "play")) && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void actClassroom("init-lobby")}
+                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-5 py-2.5 text-sm font-extrabold text-[var(--ink)] disabled:opacity-50"
+              >
+                {acting === "classroom-init-lobby" ? "…" : "Open lobby"}
+              </button>
+            )}
+            {lobby?.phase === "lobby" && (
+              <button
+                type="button"
+                disabled={busy || lobby.lobbyCount === 0}
+                onClick={() => void actClassroom("start")}
+                className="rounded-full bg-[var(--lime)] px-5 py-2.5 text-sm font-extrabold text-[var(--ink-on-bright)] disabled:opacity-50"
+              >
+                {acting === "classroom-start" ? "…" : `Start — assign ${lobby.lobbyCount} players`}
+              </button>
+            )}
+          </div>
+          <p className="mt-2 text-[11px] text-[var(--ink-faint)]">
+            Open lobby → players join → Start assigns random teams + roles.
+          </p>
         </div>
 
         {/* Squad grid */}

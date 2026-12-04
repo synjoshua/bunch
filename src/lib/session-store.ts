@@ -3,11 +3,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import {
   AVATAR_COLORS,
+  CLASSROOM_SAMPLE_MEALS,
   COMPETITION_DURATION_MS,
   COMPETITION_PRIZE_PER_MEMBER,
   DEFAULT_PROTEIN_TARGET,
   DEFAULT_RANK_RP,
   DEFAULT_SESSION_CODE,
+  DEMO_ROLES,
   GOAL_DAYS_PER_PERSON,
   MACRO_FLAG_THRESHOLDS,
   QUEST_TARGET,
@@ -22,11 +24,14 @@ import {
   rankFromRp,
   type ChatMessage,
   type CompetitionResult,
+  type DemoObjective,
+  type DemoRoleId,
   type LiveSquadCard,
   type MealIdea,
   type Member,
   type Session,
   type SessionEvent,
+  type SessionPhase,
   type Squad,
   type SquadView,
   type TitleId,
@@ -506,7 +511,15 @@ export function joinSession(rawCode: string, rawName: string) {
     lastSeenAt: Date.now(),
   };
   session.members[member.id] = member;
-  assignToSquad(session, member);
+
+  if (session.phase === "lobby") {
+    // Classroom mode: hold in lobby until host starts
+    if (!session.lobbyMemberIds) session.lobbyMemberIds = [];
+    session.lobbyMemberIds.push(member.id);
+  } else {
+    assignToSquad(session, member);
+  }
+
   touch(session);
   return { sessionCode: session.code, memberId: member.id, resumed: false };
 }
@@ -600,15 +613,42 @@ export function getMemberState(sessionCode: string, memberId: string) {
   if (!member) throw new Error("Member not found. Join again.");
   member.lastSeenAt = Date.now();
 
-  if (!member.squadId || !session.squads[member.squadId]) {
-    assignToSquad(session, member);
+  const phase = session.phase;
+  const inLobby = phase === "lobby" && !member.squadId;
+
+  if (!inLobby) {
+    if (!member.squadId || !session.squads[member.squadId]) {
+      assignToSquad(session, member);
+    }
   }
-  const squad = session.squads[member.squadId!];
+
   touch(session);
 
-  // Count demo seats too while autofill testing is enabled
   const humanCount = Object.keys(session.members).length;
   const squadCount = Object.keys(session.squads).length;
+  const lobbyNames = (session.lobbyMemberIds ?? [])
+    .map((id) => session.members[id]?.name)
+    .filter(Boolean) as string[];
+
+  if (inLobby) {
+    return {
+      sessionCode: session.code,
+      you: member,
+      squad: null,
+      sessionStats: {
+        humanCount,
+        squadCount,
+        capacityHint: `Bunches of ${SQUAD_SIZE} · up to ~${SQUAD_MAX}`,
+        demoStarted: false,
+        sessionPhase: phase,
+        lobbyCount: lobbyNames.length,
+      },
+      leaderboardPosition: null,
+      leaderboardTotal: null,
+    };
+  }
+
+  const squad = session.squads[member.squadId!];
 
   const sortedSquadIds = Object.values(session.squads)
     .sort((a, b) => {
@@ -620,15 +660,27 @@ export function getMemberState(sessionCode: string, memberId: string) {
   const leaderboardPosition = sortedSquadIds.indexOf(squad.id) + 1;
   const leaderboardTotal = sortedSquadIds.length;
 
+  const squadView = toSquadView(session, squad, member.id);
+  // Inject classroom phase fields
+  squadView.sessionPhase = phase;
+  squadView.lobbyMembers = lobbyNames;
+  if (member.demoRoleId) {
+    const roleDef = DEMO_ROLES.find((r) => r.id === member.demoRoleId) ?? null;
+    squadView.myDemoRole = roleDef;
+    squadView.myObjectives = member.objectives ?? [];
+  }
+
   return {
     sessionCode: session.code,
     you: member,
-    squad: toSquadView(session, squad, member.id),
+    squad: squadView,
     sessionStats: {
       humanCount,
       squadCount,
       capacityHint: `Bunches of ${SQUAD_SIZE} · up to ~${SQUAD_MAX}`,
       demoStarted: isDemoStarted(session),
+      sessionPhase: phase,
+      lobbyCount: lobbyNames.length,
     },
     leaderboardPosition,
     leaderboardTotal,
@@ -2570,4 +2622,145 @@ export function applyFacilitatorAction(
   }
 
   return getFacilitatorBoard(sessionCode, facilitatorKey);
+}
+
+// ── Classroom mode ─────────────────────────────────────────────────────────
+
+function shuffleArray<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/** Set a session to lobby mode so new joiners queue instead of being assigned. */
+export function initClassroomLobby(sessionCode: string): { ok: boolean } {
+  const session = ensureSession(sessionCode);
+  session.phase = "lobby";
+  if (!session.lobbyMemberIds) session.lobbyMemberIds = [];
+  logFacilitatorEvent(session, "classroom-lobby", "Classroom lobby opened");
+  touch(session);
+  return { ok: true };
+}
+
+/** Assign all lobby members to random squads of SQUAD_SIZE, give each a role, advance to reveal phase. */
+export function startClassroomSession(sessionCode: string): FacilitatorBoard {
+  const session = ensureSession(sessionCode);
+  const lobbyIds = session.lobbyMemberIds ?? [];
+
+  // Also grab any members already assigned (e.g. late joins or non-lobby mode)
+  const unassigned = Object.values(session.members).filter((m) => !m.isBot && !m.squadId);
+  const allIds = [...new Set([...lobbyIds, ...unassigned.map((m) => m.id)])];
+
+  if (allIds.length === 0) {
+    // Nothing to do — just advance phase
+    session.phase = "reveal";
+    touch(session);
+    return getFacilitatorBoard(sessionCode);
+  }
+
+  const shuffled = shuffleArray(allIds);
+  const roleIds: DemoRoleId[] = DEMO_ROLES.map((r) => r.id);
+
+  // Build squads of SQUAD_SIZE
+  for (let i = 0; i < shuffled.length; i += SQUAD_SIZE) {
+    const chunk = shuffled.slice(i, i + SQUAD_SIZE);
+    const squad = createSquad(session);
+    squad.open = false;
+
+    chunk.forEach((memberId, roleIdx) => {
+      const member = session.members[memberId];
+      if (!member) return;
+      member.squadId = squad.id;
+      squad.memberIds.push(memberId);
+      const roleId = roleIds[roleIdx % roleIds.length]!;
+      member.demoRoleId = roleId;
+      member.revealSeen = false;
+      const roleDef = DEMO_ROLES.find((r) => r.id === roleId)!;
+      member.objectives = roleDef.objectives.map((o) => ({ ...o, done: false }));
+    });
+
+    pushMessage(squad, {
+      authorId: "system",
+      authorName: "bunch",
+      authorShort: "B",
+      authorColor: "#5B50E8",
+      text: `${squad.name} is live — check your roles and get started!`,
+      kind: "system",
+    });
+  }
+
+  session.lobbyMemberIds = [];
+  session.phase = "reveal";
+  session.demoStarted = true;
+  session.competitionEndsAt = Date.now() + COMPETITION_DURATION_MS;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.firstPlaceSquadIds = [];
+  logFacilitatorEvent(session, "classroom-start", `${allIds.length} players assigned to teams`);
+  touch(session);
+  return getFacilitatorBoard(sessionCode);
+}
+
+/** Dismiss the reveal screen for a member; advance session to play when everyone has seen it. */
+export function markRevealSeen(sessionCode: string, memberId: string) {
+  const session = ensureSession(sessionCode);
+  const member = session.members[memberId];
+  if (!member) throw new Error("Member not found.");
+  member.revealSeen = true;
+
+  // Advance to play if all humans have seen reveal
+  if (session.phase === "reveal") {
+    const humans = Object.values(session.members).filter((m) => !m.isBot && m.squadId);
+    const allSeen = humans.every((m) => m.revealSeen);
+    if (allSeen) {
+      session.phase = "play";
+      logFacilitatorEvent(session, "classroom-play", "All players confirmed reveals — session is live");
+    }
+  }
+
+  touch(session);
+  return getMemberState(session.code, memberId);
+}
+
+/** Tick an objective as done and return updated member state. */
+export function completeObjective(sessionCode: string, memberId: string, objectiveId: string) {
+  const session = ensureSession(sessionCode);
+  const member = session.members[memberId];
+  if (!member) throw new Error("Member not found.");
+
+  if (member.objectives) {
+    for (const obj of member.objectives) {
+      if (obj.id === objectiveId) {
+        obj.done = true;
+        break;
+      }
+    }
+  }
+
+  touch(session);
+  return getMemberState(session.code, memberId);
+}
+
+/** Get lobby state (names + count) for the waiting room. */
+export function getLobbyState(sessionCode: string): {
+  sessionCode: string;
+  phase: SessionPhase;
+  lobbyCount: number;
+  lobbyNames: string[];
+  demoStarted: boolean;
+} {
+  const session = ensureSession(sessionCode);
+  const lobbyNames = (session.lobbyMemberIds ?? [])
+    .map((id) => session.members[id]?.name)
+    .filter(Boolean) as string[];
+  return {
+    sessionCode: session.code,
+    phase: session.phase ?? "lobby",
+    lobbyCount: lobbyNames.length,
+    lobbyNames,
+    demoStarted: isDemoStarted(session),
+  };
 }
