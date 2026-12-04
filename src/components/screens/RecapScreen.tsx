@@ -2,7 +2,7 @@
 
 import { Button, ProgressBar, ScreenHeader, SectionCard } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
-import { rankForPoints } from "@/lib/types";
+import { DEFAULT_RANK_RP, rankFromRp } from "@/lib/types";
 
 export function RecapScreen() {
   const { goTo, squad, you, startNextWeek, leaveSession, loading } = useBunch();
@@ -14,7 +14,7 @@ export function RecapScreen() {
   const weekSuccess = weekPct >= 75;
   const questDone = squad.mealIdeas.length >= squad.questTarget;
   const pointsThisWeek = weekSuccess ? 4 : weekPct >= 50 ? 2 : 0;
-  const rank = rankForPoints(squad.rankPoints);
+  const rank = rankFromRp(squad.rankRp ?? DEFAULT_RANK_RP);
 
   return (
     <div className="px-5 pb-8 pt-6 animate-rise">

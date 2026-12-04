@@ -10,37 +10,11 @@ import { QuestScreen } from "@/components/screens/QuestScreen";
 import { RankScreen } from "@/components/screens/RankScreen";
 import { RecapScreen } from "@/components/screens/RecapScreen";
 import { WaitingRoomScreen } from "@/components/screens/WaitingRoomScreen";
+import { RankBadge } from "@/components/RankBadge";
 import { BunchProvider, useBunch } from "@/lib/bunch-context";
-import { type RankId } from "@/lib/types";
-import { Camera, ChefHat, Gift, Home, Medal, UserRound } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
-
-const RANK_UP_STYLE: Record<RankId, { face: string; glow: string }> = {
-  bronze: {
-    face: "linear-gradient(145deg, #F0C08A 0%, #CD7F32 50%, #8B5A2B 100%)",
-    glow: "rgba(205, 127, 50, 0.45)",
-  },
-  silver: {
-    face: "linear-gradient(145deg, #F5F7FA 0%, #C0C7D1 50%, #8A93A0 100%)",
-    glow: "rgba(192, 199, 209, 0.5)",
-  },
-  gold: {
-    face: "linear-gradient(145deg, #FFE9A8 0%, #F5C518 45%, #C99700 100%)",
-    glow: "rgba(245, 197, 24, 0.55)",
-  },
-  platinum: {
-    face: "linear-gradient(145deg, #E8F4FF 0%, #A8C5E8 48%, #6E8FB8 100%)",
-    glow: "rgba(168, 197, 232, 0.5)",
-  },
-  diamond: {
-    face: "linear-gradient(145deg, #DDEFFF 0%, #7EC8E3 45%, #2A9FD8 100%)",
-    glow: "rgba(74, 173, 224, 0.55)",
-  },
-  master: {
-    face: "linear-gradient(145deg, #F3E8FF 0%, #A78BFA 45%, #7C3AED 100%)",
-    glow: "rgba(167, 139, 250, 0.55)",
-  },
-};
+import { rankFromRp } from "@/lib/types";
+import { Camera, ChefHat, Gift, Home, Trophy, UserRound } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 function RankUpOverlay() {
   const { rankUpTo, clearRankUp, squad, goTo } = useBunch();
@@ -53,9 +27,9 @@ function RankUpOverlay() {
 
   if (!rankUpTo || !squad) return null;
 
-  const style = RANK_UP_STYLE[rankUpTo];
-  const label = rankUpTo.charAt(0).toUpperCase() + rankUpTo.slice(1);
-  const isGoldPlus = rankUpTo === "gold" || rankUpTo === "platinum";
+  const hasReward = rankUpTo.reward > 0;
+  const isNewTier = rankUpTo.isNewTier;
+  const headlineVerb = isNewTier ? "Tier up" : "Rank up";
 
   return (
     <div
@@ -72,29 +46,23 @@ function RankUpOverlay() {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div
-          className="mx-auto flex h-24 w-24 items-center justify-center rounded-full"
-          style={{
-            background: style.face,
-            boxShadow: "0 0 0 3px rgba(255, 255, 255, 0.15), 0 12px 24px rgba(0,0,0,0.4)",
-          }}
-        >
-          <Medal className="h-10 w-10 text-[var(--ink-on-bright)]/80" strokeWidth={2} />
+        <div className="flex justify-center">
+          <RankBadge tier={rankUpTo.tier} division={rankUpTo.isMaster ? undefined : rankUpTo.division} size="xl" />
         </div>
 
         <p className="mt-4 text-xs font-semibold text-[var(--ink-faint)]">
-          Rank up
+          {headlineVerb}
         </p>
         <h2 className="mt-1 font-display text-5xl leading-none text-[var(--ink)]">
-          {label}
+          {rankUpTo.label}
         </h2>
         <p className="mt-2 text-sm text-[var(--ink-muted)]">
-          {squad.rankPoints} XP · {squad.name}
+          {squad.name}
         </p>
 
-        {isGoldPlus ? (
+        {hasReward ? (
           <p className="mt-4 rounded-2xl bg-[var(--lime)]/15 px-4 py-2.5 text-sm font-semibold leading-snug text-[var(--lime)]">
-            Gift card unlocked — tap Redeem to claim it
+            ${rankUpTo.reward} gift card unlocked — tap Redeem to claim it
           </p>
         ) : (
           <p className="mt-4 text-sm leading-relaxed text-[var(--ink-muted)]">
@@ -103,7 +71,7 @@ function RankUpOverlay() {
         )}
 
         <div className="mt-5 flex gap-2">
-          {isGoldPlus && (
+          {hasReward && (
             <button
               type="button"
               className="flex-1 rounded-2xl bg-[var(--lime)] py-3.5 text-sm font-extrabold text-[var(--ink-on-bright)]"
@@ -117,10 +85,113 @@ function RankUpOverlay() {
           )}
           <button
             type="button"
-            className={`${isGoldPlus ? "" : "flex-1 "}rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-3.5 text-sm font-bold text-[var(--ink-muted)]`}
+            className={`${hasReward ? "" : "flex-1 "}rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-3.5 text-sm font-bold text-[var(--ink-muted)]`}
             onClick={clearRankUp}
           >
-            {isGoldPlus ? "Later" : "Nice!"}
+            {hasReward ? "Later" : "Nice!"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CompetitionResultOverlay() {
+  const { squad, goTo } = useBunch();
+  const result = squad?.lastResult ?? null;
+  const competitionId = result?.competitionId;
+  const [visible, setVisible] = useState(false);
+  const shownIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!competitionId) return;
+    if (shownIdRef.current === competitionId) return;
+    if (localStorage.getItem(`bunch-result-seen-${competitionId}`)) return;
+    setVisible(true);
+    shownIdRef.current = competitionId;
+  }, [competitionId]);
+
+  if (!visible || !result) return null;
+
+  const dismiss = () => {
+    if (competitionId) localStorage.setItem(`bunch-result-seen-${competitionId}`, "1");
+    setVisible(false);
+  };
+
+  const rankBefore = rankFromRp(result.rankRpBefore);
+  const rankAfter = rankFromRp(result.rankRpAfter);
+  const promoted = rankAfter.rpStart > rankBefore.rpStart;
+  const ordinal = (["1st", "2nd", "3rd"] as const)[result.placement - 1] ?? `${result.placement}th`;
+  const hasLootCTA = result.isFirstPlace && result.prizePerMember > 0;
+
+  return (
+    <div
+      className="absolute inset-0 z-50 flex flex-col items-center justify-center px-5"
+      style={{ background: "rgba(10, 9, 20, 0.85)", backdropFilter: "blur(6px)" }}
+      onClick={dismiss}
+    >
+      <div
+        className="animate-rank-up w-full rounded-[32px] p-6 text-center"
+        style={{
+          background: "linear-gradient(160deg, #1e1c30 0%, #17151f 100%)",
+          border: "1px solid rgba(255,255,255,0.1)",
+          boxShadow: "0 24px 60px rgba(0,0,0,0.6)",
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="text-xs font-semibold text-[var(--ink-faint)]">Competition over</p>
+        <p className="mt-1 font-display text-5xl leading-none text-[var(--ink)]">{ordinal}</p>
+        <p className="mt-1 text-sm text-[var(--ink-muted)]">of {result.totalSquads} bunches</p>
+
+        <div className="mt-5 flex items-center justify-center gap-4">
+          <div className="flex flex-col items-center gap-1.5">
+            <RankBadge tier={rankBefore.tier} division={rankBefore.isMaster ? undefined : rankBefore.division} size="md" />
+            <p className="text-[10px] text-[var(--ink-faint)]">{rankBefore.label}</p>
+          </div>
+          <div className="flex flex-col items-center">
+            <span className={`font-display text-2xl leading-none ${result.rpDelta >= 0 ? "text-[var(--lime)]" : "text-[var(--peach)]"}`}>
+              {result.rpDelta >= 0 ? "+" : ""}{result.rpDelta}
+            </span>
+            <span className="text-[10px] text-[var(--ink-faint)]">RP</span>
+          </div>
+          <div className="flex flex-col items-center gap-1.5">
+            <RankBadge tier={rankAfter.tier} division={rankAfter.isMaster ? undefined : rankAfter.division} size="md" />
+            <p className="text-[10px] text-[var(--ink-faint)]">{rankAfter.label}</p>
+          </div>
+        </div>
+
+        {promoted && (
+          <p className="mt-3 text-sm font-semibold text-[var(--lime)]">Rank up — {rankAfter.label}!</p>
+        )}
+
+        {hasLootCTA && (
+          <div className="mt-4 rounded-2xl bg-[var(--lime)]/15 px-4 py-3">
+            <div className="flex items-center justify-center gap-2">
+              <Trophy className="h-4 w-4 text-[var(--lime)]" />
+              <p className="text-sm font-extrabold text-[var(--lime)]">
+                1st place — ${result.prizePerMember}/member prize
+              </p>
+            </div>
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">Tap Loot to claim your reward</p>
+          </div>
+        )}
+
+        <div className="mt-5 flex gap-2">
+          {hasLootCTA && (
+            <button
+              type="button"
+              className="flex-1 rounded-2xl bg-[var(--lime)] py-3.5 text-sm font-extrabold text-[var(--ink-on-bright)]"
+              onClick={() => { dismiss(); goTo("rank"); }}
+            >
+              View loot
+            </button>
+          )}
+          <button
+            type="button"
+            className={`${hasLootCTA ? "" : "flex-1 "}rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-3.5 text-sm font-bold text-[var(--ink-muted)]`}
+            onClick={dismiss}
+          >
+            {hasLootCTA ? "Later" : "Nice!"}
           </button>
         </div>
       </div>
@@ -215,6 +286,7 @@ function Shell() {
           ))}
         </nav>
       ) : null}
+      <CompetitionResultOverlay />
       <RankUpOverlay />
     </div>
   );

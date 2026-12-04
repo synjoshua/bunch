@@ -1,4 +1,4 @@
-import { getLiveBoard, resetSession, seedScenario, setHeroDemo } from "@/lib/session-store";
+import { finalizeCompetition, getLiveBoard, resetSession, seedScenario, setHeroDemo, startNewCompetitionPeriod } from "@/lib/session-store";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -28,6 +28,14 @@ export async function POST(request: Request) {
 
     if (body.action === "heroDemo") {
       return NextResponse.json(setHeroDemo(sessionCode, body.heroState ?? null));
+    }
+
+    if (body.action === "finalize") {
+      return NextResponse.json(finalizeCompetition(sessionCode));
+    }
+
+    if (body.action === "newPeriod") {
+      return NextResponse.json(startNewCompetitionPeriod(sessionCode));
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });

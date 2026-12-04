@@ -1,11 +1,130 @@
-export type RankId = "bronze" | "silver" | "gold" | "platinum" | "diamond" | "master";
+// ── Rank system ────────────────────────────────────────────────────────────
 
-export type RankInfo = {
-  id: RankId;
-  label: string;
-  reward: number;
-  pointsNeeded: number;
+export type RankTier = "bronze" | "silver" | "gold" | "platinum" | "diamond" | "master";
+/** Backward-compat alias */
+export type RankId = RankTier;
+
+export const RP_PER_DIVISION = 100;
+export const MASTER_RP_THRESHOLD = 1500; // 5 tiers × 3 divisions × 100
+
+export const TIER_ORDER: readonly RankTier[] = [
+  "bronze", "silver", "gold", "platinum", "diamond", "master",
+];
+
+export const TIER_LABELS: Record<RankTier, string> = {
+  bronze: "Bronze", silver: "Silver", gold: "Gold",
+  platinum: "Platinum", diamond: "Diamond", master: "Master",
 };
+
+export const TIER_REWARDS: Record<RankTier, number> = {
+  bronze: 1, silver: 2, gold: 3, platinum: 5, diamond: 8, master: 12,
+};
+
+export const BADGE_PATHS: Record<RankTier, string> = {
+  bronze:   "/assets/ranks/bronze.svg",
+  silver:   "/assets/ranks/silver.svg",
+  gold:     "/assets/ranks/gold.svg",
+  platinum: "/assets/ranks/platinum.svg",
+  diamond:  "/assets/ranks/diamond.svg",
+  master:   "/assets/ranks/master.svg",
+};
+
+/** Placement-based RP awarded at competition finalization */
+export const RP_RULES = {
+  first:    100,
+  top25:     60,
+  top50:     30,
+  bottom50:   0,
+  bottom25:  -25,
+  last:      -50,
+} as const;
+
+export const COMPETITION_PRIZE_PER_MEMBER = 5;
+
+export type CompetitionResult = {
+  competitionId: string;
+  finalizedAt: number;
+  placement: number;
+  totalSquads: number;
+  rpDelta: number;
+  rankRpBefore: number;
+  rankRpAfter: number;
+  isFirstPlace: boolean;
+  prizePerMember: number;
+};
+
+export type FullRank = {
+  tier: RankTier;
+  /** Backward-compat alias for tier */
+  id: RankTier;
+  division: 1 | 2 | 3;
+  /** e.g. "Silver II" or "Master" */
+  label: string;
+  tierLabel: string;
+  divLabel: string;
+  /** Cumulative RP at which this subdivision starts */
+  rpStart: number;
+  /** Progress within this subdivision (0–99) */
+  rpProgress: number;
+  /** RP needed to advance; Infinity for Master */
+  rpForNext: number;
+  isMaster: boolean;
+  /** True when division === 1 — signals a major tier change */
+  isNewTier: boolean;
+  reward: number;
+};
+
+/** Backward-compat alias */
+export type RankInfo = FullRank;
+
+export const DEFAULT_RANK_RP = 450; // Silver II, 50 RP progress
+
+export function rankFromRp(rp: number): FullRank {
+  const clampedRp = Math.max(0, rp);
+
+  if (clampedRp >= MASTER_RP_THRESHOLD) {
+    return {
+      tier: "master", id: "master",
+      division: 1, label: "Master",
+      tierLabel: "Master", divLabel: "",
+      rpStart: MASTER_RP_THRESHOLD,
+      rpProgress: clampedRp - MASTER_RP_THRESHOLD,
+      rpForNext: Infinity,
+      isMaster: true, isNewTier: true,
+      reward: TIER_REWARDS.master,
+    };
+  }
+
+  const totalDivIdx = Math.floor(clampedRp / RP_PER_DIVISION); // 0–14
+  const tierIdx = Math.min(Math.floor(totalDivIdx / 3), 4);    // 0–4
+  const divIdx = totalDivIdx % 3;                              // 0–2
+
+  const tier = TIER_ORDER[tierIdx] as Exclude<RankTier, "master">;
+  const division = (divIdx + 1) as 1 | 2 | 3;
+  const divLabel = ["I", "II", "III"][divIdx];
+  const rpStart = totalDivIdx * RP_PER_DIVISION;
+
+  return {
+    tier, id: tier,
+    division,
+    label: `${TIER_LABELS[tier]} ${divLabel}`,
+    tierLabel: TIER_LABELS[tier],
+    divLabel,
+    rpStart,
+    rpProgress: clampedRp - rpStart,
+    rpForNext: RP_PER_DIVISION,
+    isMaster: false,
+    isNewTier: division === 1,
+    reward: TIER_REWARDS[tier],
+  };
+}
+
+/** Returns the FullRank for the next subdivision, or null at Master. */
+export function nextFullRank(rp: number): FullRank | null {
+  const curr = rankFromRp(rp);
+  if (curr.isMaster) return null;
+  return rankFromRp(curr.rpStart + RP_PER_DIVISION);
+}
 
 export type MealIdea = {
   id: string;
@@ -55,6 +174,7 @@ export type Member = {
   weeksParticipated: number;
   joinedAt: number;
   lastSeenAt: number;
+  competitiveOptOut?: boolean;
 };
 
 export type Squad = {
@@ -64,6 +184,8 @@ export type Squad = {
   mealIdeas: MealIdea[];
   messages: ChatMessage[];
   rankPoints: number;
+  /** Cumulative Rank Points (RP) — determines tier/division */
+  rankRp?: number;
   seasonWeeksHit: number;
   questsCompletedThisSeason: number;
   weekNumber: number;
@@ -74,6 +196,11 @@ export type Squad = {
   teamGoalBoostClaimed?: boolean;
   giftRedeemed?: boolean;
   giftCode?: string | null;
+  /** Member IDs locked in at competition start */
+  competitiveRosterIds?: string[];
+  /** Result from the most recent finalized competition */
+  lastResult?: CompetitionResult;
+  resultHistory?: CompetitionResult[];
 };
 
 export type Session = {
@@ -85,6 +212,14 @@ export type Session = {
   demoStarted?: boolean;
   /** Facilitator-controlled hero state override for demos */
   heroDemo?: string;
+  /** Set when demo starts; drives "time remaining" display */
+  competitionEndsAt?: number;
+  /** UUID stamped at competition start */
+  competitionId?: string;
+  /** True after finalizeCompetition() runs — prevents double-award */
+  competitionFinalized?: boolean;
+  /** Squad IDs that placed 1st in the last finalized competition */
+  firstPlaceSquadIds?: string[];
 };
 
 export type SquadView = {
@@ -103,6 +238,9 @@ export type SquadView = {
     personalProtein: number;
     proteinTarget: number;
     goalDayComplete: boolean;
+    /** Capped 0–100 competitive contribution */
+    individualScore: number;
+    competitiveOptOut?: boolean;
   }>;
   weeklyGoalDays: number;
   weeklyGoalTarget: number;
@@ -110,6 +248,8 @@ export type SquadView = {
   messages: ChatMessage[];
   questTarget: number;
   rankPoints: number;
+  /** Cumulative Rank Points for tier/division display */
+  rankRp: number;
   seasonWeeksHit: number;
   questsCompletedThisSeason: number;
   weekNumber: number;
@@ -122,12 +262,19 @@ export type SquadView = {
   giftCode: string | null;
   giftAmount: number;
   heroDemo?: string;
+  /** Average of all members' capped individual scores (0–100) */
+  competitiveScore: number;
+  /** Unix ms when competition ends; drives time-remaining display */
+  competitionEndsAt?: number;
+  /** Result from the most recent finalized competition */
+  lastResult?: CompetitionResult | null;
+  competitiveRosterIds?: string[];
 };
 
 export type LiveSquadCard = {
   id: string;
   name: string;
-  position: number; // 1-based leaderboard rank; 0 while waiting
+  position: number;
   memberCount: number;
   memberNames: string[];
   weeklyGoalDays: number;
@@ -135,20 +282,15 @@ export type LiveSquadCard = {
   questCount: number;
   questTarget: number;
   rankLabel: string;
+  rankRp: number;
   rankPoints: number;
   reward: number;
+  /** Average of all members' capped individual scores (0–100) */
+  competitiveScore: number;
+  isFirstPlace?: boolean;
 };
 
-export const RANKS: RankInfo[] = [
-  { id: "bronze",   label: "Bronze",   reward: 1,  pointsNeeded: 0  },
-  { id: "silver",   label: "Silver",   reward: 2,  pointsNeeded: 8  },
-  { id: "gold",     label: "Gold",     reward: 3,  pointsNeeded: 16 },
-  { id: "platinum", label: "Platinum", reward: 5,  pointsNeeded: 28 },
-  { id: "diamond",  label: "Diamond",  reward: 8,  pointsNeeded: 44 },
-  { id: "master",   label: "Master",   reward: 12, pointsNeeded: 64 },
-];
-
-/** Legacy alias — use rank.reward directly instead */
+/** Legacy alias */
 export const GOLD_GIFT_AMOUNT = 3;
 
 export const QUEST_TARGET = 12;
@@ -158,6 +300,7 @@ export const SQUAD_MAX = 5;
 export const DEFAULT_PROTEIN_TARGET = 120;
 export const DEFAULT_SESSION_CODE = "BUNCH";
 export const SEASON_WEEKS = 4;
+export const COMPETITION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const SQUAD_NAMES = [
   "Protein Pod",
@@ -228,20 +371,6 @@ export const FOOD_SHOTS = [
   "https://images.unsplash.com/photo-1525351484163-7529414344d8?w=500&h=500&fit=crop",
   "https://images.unsplash.com/photo-1579584425555-c3ce17fd4351?w=500&h=500&fit=crop",
 ];
-
-export function rankForPoints(points: number): RankInfo {
-  let current = RANKS[0];
-  for (const rank of RANKS) {
-    if (points >= rank.pointsNeeded) current = rank;
-  }
-  return current;
-}
-
-export function nextRank(points: number): RankInfo | null {
-  const current = rankForPoints(points);
-  const idx = RANKS.findIndex((r) => r.id === current.id);
-  return RANKS[idx + 1] ?? null;
-}
 
 export function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);

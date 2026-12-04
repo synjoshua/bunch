@@ -1,14 +1,14 @@
 "use client";
 
+import { RankBadge } from "@/components/RankBadge";
 import { Avatar, Button, ProgressBar } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import {
+  DEFAULT_RANK_RP,
   FOOD_SHOTS,
   SAMPLE_MEALS,
-  nextRank,
-  rankForPoints,
+  rankFromRp,
   type Member,
-  type RankId,
   type SquadView,
 } from "@/lib/types";
 import {
@@ -25,14 +25,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-const RANK_BADGE: Record<RankId, { bg: string; color: string }> = {
-  bronze:   { bg: "linear-gradient(135deg,#F0C08A,#CD7F32)", color: "#17151f" },
-  silver:   { bg: "linear-gradient(135deg,#E8ECF0,#9BA8B4)", color: "#17151f" },
-  gold:     { bg: "linear-gradient(135deg,#FFE9A8,#E8A820)", color: "#17151f" },
-  platinum: { bg: "linear-gradient(135deg,#E8F4FF,#7CB5D8)", color: "#17151f" },
-  diamond:  { bg: "linear-gradient(135deg,#DDEFFF,#4AADE0)", color: "#17151f" },
-  master:   { bg: "linear-gradient(135deg,#E9D5FF,#8B5CF6)", color: "#fff" },
-};
 
 function todayLabel() {
   return new Date().toLocaleDateString("en-US", {
@@ -40,6 +32,16 @@ function todayLabel() {
     month: "short",
     day: "numeric",
   });
+}
+
+function timeLeftLabel(endsAt?: number): string | null {
+  if (!endsAt) return null;
+  const ms = endsAt - Date.now();
+  if (ms <= 0) return null;
+  const days = Math.ceil(ms / 86_400_000);
+  if (days >= 2) return `${days}d left`;
+  const hours = Math.ceil(ms / 3_600_000);
+  return hours >= 1 ? `${hours}h left` : "< 1h left";
 }
 
 // ── Hero state resolution ──────────────────────────────────────────────────
@@ -56,8 +58,8 @@ type HeroStateId =
 function resolveHeroState(you: Member, squad: SquadView): HeroStateId {
   if (squad.heroDemo) return squad.heroDemo as HeroStateId;
 
-  // Earned an unlock at Gold or above that hasn't been redeemed yet
-  if (squad.rankPoints >= 16 && !squad.giftRedeemed) return "reward-unlocked";
+  // Earned an unlock that hasn't been redeemed yet
+  if (squad.canRedeemGift && !squad.giftRedeemed) return "reward-unlocked";
 
   if (you.goalDayComplete) return "goal-complete";
 
@@ -298,7 +300,7 @@ function RewardUnlockedHero({
   squad: SquadView;
   onRank: () => void;
 }) {
-  const rank = rankForPoints(squad.rankPoints);
+  const rank = rankFromRp(squad.rankRp ?? DEFAULT_RANK_RP);
 
   return (
     <div
@@ -378,9 +380,13 @@ function WeeklyRecapHero({
 function InactiveBunchHero({
   squad,
   onLog,
+  onChat,
+  onLeaderboard,
 }: {
   squad: SquadView;
   onLog: () => void;
+  onChat: () => void;
+  onLeaderboard: () => void;
 }) {
   const inactive = squad.members.filter(
     (m) => !m.isBot && !m.isYou && !m.checkedInToday,
@@ -402,18 +408,35 @@ function InactiveBunchHero({
               : "Quiet week in the bunch"}
           </p>
           <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
-            Your weekly target adjusts for active members — your progress is protected.
+            Your score only counts active members — your progress is protected.
           </p>
         </div>
       </div>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={onLog}
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-extrabold"
+          style={{ background: "var(--lime)", color: "#17151f" }}
+        >
+          <Camera className="h-3 w-3" strokeWidth={2.5} />
+          Log a meal
+        </button>
+        <button
+          type="button"
+          onClick={onChat}
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] py-1.5 text-xs font-bold text-[var(--ink-muted)]"
+        >
+          <MessageCircle className="h-3 w-3" strokeWidth={2} />
+          Hype the bunch
+        </button>
+      </div>
       <button
         type="button"
-        onClick={onLog}
-        className="mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold"
-        style={{ background: "var(--lime)", color: "#17151f" }}
+        onClick={onLeaderboard}
+        className="mt-2 w-full text-center text-[11px] font-semibold text-[var(--ralli)]"
       >
-        <Camera className="h-3 w-3" strokeWidth={2.5} />
-        Log a meal
+        See where you stand →
       </button>
     </div>
   );
@@ -423,6 +446,7 @@ function HeroCard({
   you,
   squad,
   onLog,
+  onChat,
   onLeaderboard,
   onRank,
   onRecap,
@@ -430,6 +454,7 @@ function HeroCard({
   you: Member;
   squad: SquadView;
   onLog: () => void;
+  onChat: () => void;
   onLeaderboard: () => void;
   onRank: () => void;
   onRecap: () => void;
@@ -447,7 +472,7 @@ function HeroCard({
   if (state === "weekly-recap")
     return <WeeklyRecapHero squad={squad} onRecap={onRecap} />;
   if (state === "inactive-bunch")
-    return <InactiveBunchHero squad={squad} onLog={onLog} />;
+    return <InactiveBunchHero squad={squad} onLog={onLog} onChat={onChat} onLeaderboard={onLeaderboard} />;
 
   return <DefaultHero you={you} onLog={onLog} />;
 }
@@ -470,14 +495,11 @@ export function HomeScreen() {
     );
   }
 
-  const rank = rankForPoints(squad.rankPoints);
-  const upcoming = nextRank(squad.rankPoints);
+  const rank = rankFromRp(squad.rankRp ?? DEFAULT_RANK_RP);
   const people = squad.members.filter((m) => !m.isBot);
   const firstName = you.name.split(" ")[0];
   const proteinRemaining = Math.max(0, you.proteinTarget - you.personalProtein);
-  const weekPct = Math.round(
-    (squad.weeklyGoalDays / Math.max(1, squad.weeklyGoalTarget)) * 100,
-  );
+  const timeLeft = timeLeftLabel(squad.competitionEndsAt);
   const showLeaderboard =
     sessionStats?.demoStarted &&
     leaderboardTotal !== null &&
@@ -501,8 +523,6 @@ export function HomeScreen() {
     goTo("chat");
   };
 
-  const badge = RANK_BADGE[rank.id];
-
   return (
     <div className="animate-rise pb-6">
 
@@ -525,6 +545,7 @@ export function HomeScreen() {
           you={you}
           squad={squad}
           onLog={() => goTo("log")}
+          onChat={() => goTo("chat")}
           onLeaderboard={() => goTo("leaderboard")}
           onRank={() => goTo("rank")}
           onRecap={() => goTo("recap")}
@@ -582,21 +603,17 @@ export function HomeScreen() {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
-                style={{ background: badge.bg, color: badge.color }}
-              >
-                {rank.label.slice(0, 2).toUpperCase()}
-              </div>
+              <RankBadge
+                tier={rank.tier}
+                division={rank.isMaster ? undefined : rank.division}
+                size="sm"
+              />
               <div>
                 <p className="font-display text-lg leading-tight text-[var(--ink)]">
                   {squad.name}
                 </p>
                 <p className="text-xs text-[var(--ink-faint)]">
                   {rank.label}
-                  {upcoming
-                    ? ` · ${Math.max(0, upcoming.pointsNeeded - squad.rankPoints)} XP to ${upcoming.label}`
-                    : " · Max rank"}
                 </p>
               </div>
             </div>
@@ -630,20 +647,20 @@ export function HomeScreen() {
               ))}
             </div>
             <span className="text-xs text-[var(--ink-faint)]">
-              <span className="font-bold text-[var(--ink)]">{squad.weeklyGoalDays}</span>
-              /{squad.weeklyGoalTarget} goals · {weekPct}%
+              <span className="font-bold text-[var(--ink)]">{squad.competitiveScore}</span>
+              /100 pts{timeLeft ? ` · ${timeLeft}` : ""}
             </span>
           </div>
 
           <ProgressBar
             className="mt-3"
-            value={squad.weeklyGoalDays}
-            max={Math.max(1, squad.weeklyGoalTarget)}
+            value={squad.competitiveScore}
+            max={100}
             tone="purple"
           />
 
           <p className="mt-3 text-right text-xs font-semibold text-[var(--ralli)]">
-            View leaderboards →
+            View standings →
           </p>
         </button>
       </div>

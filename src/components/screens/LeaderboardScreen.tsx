@@ -1,40 +1,62 @@
 "use client";
 
+import { RankBadge } from "@/components/RankBadge";
 import { ProgressBar, ScreenHeader } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
-import { type LiveSquadCard } from "@/lib/types";
+import { rankFromRp, type LiveSquadCard } from "@/lib/types";
 import { Globe, Trophy, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
-type Tab = "bunch" | "league" | "global";
+type Tab = "bunch" | "global";
+
+function PlacementBadge({ place }: { place: number }) {
+  const cls =
+    place === 1
+      ? "bg-[#F5C518] text-[#17151f]"
+      : place === 2
+        ? "bg-[#C0C7D1] text-[#17151f]"
+        : place === 3
+          ? "bg-[#CD7F32] text-white"
+          : "bg-white/10 text-[var(--ink-muted)]";
+  return (
+    <span
+      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${cls}`}
+    >
+      {place}
+    </span>
+  );
+}
 
 export function LeaderboardScreen() {
   const { squad, you, sessionCode, goTo } = useBunch();
   const [tab, setTab] = useState<Tab>("bunch");
-  const [leagueSquads, setLeagueSquads] = useState<LiveSquadCard[] | null>(null);
-  const [leagueFetching, setLeagueFetching] = useState(false);
+  const [globalSquads, setGlobalSquads] = useState<LiveSquadCard[] | null>(null);
 
   useEffect(() => {
-    if (tab !== "league") return;
-    setLeagueFetching(true);
-    fetch(`/api/live?session=${encodeURIComponent(sessionCode)}`)
-      .then((r) => r.json())
-      .then((data: { squads?: LiveSquadCard[] }) => {
-        setLeagueSquads(data.squads ?? []);
-      })
-      .catch(() => setLeagueSquads([]))
-      .finally(() => setLeagueFetching(false));
+    if (tab !== "global") return;
+    const load = () => {
+      fetch(`/api/live?session=${encodeURIComponent(sessionCode)}`)
+        .then((r) => r.json())
+        .then((data: { squads?: LiveSquadCard[] }) =>
+          setGlobalSquads(data.squads ?? []),
+        )
+        .catch(() => setGlobalSquads([]));
+    };
+    load();
+    const id = window.setInterval(load, 2000);
+    return () => window.clearInterval(id);
   }, [tab, sessionCode]);
 
   if (!squad || !you) return null;
 
-  const people = squad.members.filter((m) => !m.isBot);
-  const rankedMembers = [...people].sort((a, b) => {
-    const aRate = a.goalDaysPlanned > 0 ? a.goalDaysDone / a.goalDaysPlanned : 0;
-    const bRate = b.goalDaysPlanned > 0 ? b.goalDaysDone / b.goalDaysPlanned : 0;
-    if (bRate !== aRate) return bRate - aRate;
-    return b.personalProtein - a.personalProtein;
-  });
+  const allMembers = [...squad.members].sort(
+    (a, b) => b.individualScore - a.individualScore,
+  );
+  const withPlacement = allMembers.map((m) => ({
+    ...m,
+    placement:
+      allMembers.filter((o) => o.individualScore > m.individualScore).length + 1,
+  }));
 
   return (
     <div className="px-4 pb-10 pt-5 animate-rise">
@@ -48,9 +70,8 @@ export function LeaderboardScreen() {
       <div className="flex gap-1 rounded-[var(--radius-md)] bg-[var(--surface)] p-1">
         {(
           [
-            { id: "bunch", label: "Bunch", icon: Users },
-            { id: "league", label: "League", icon: Trophy },
-            { id: "global", label: "Global", icon: Globe },
+            { id: "bunch" as const, label: "My Bunch", icon: Users },
+            { id: "global" as const, label: "Global", icon: Globe },
           ] as const
         ).map(({ id, label, icon: Icon }) => (
           <button
@@ -69,17 +90,33 @@ export function LeaderboardScreen() {
         ))}
       </div>
 
-      {/* ── BUNCH TAB ── */}
+      {/* ── MY BUNCH TAB ── */}
       {tab === "bunch" && (
         <div className="mt-4 space-y-2">
-          <p className="text-xs font-semibold text-[var(--ink-faint)]">
-            Goal-day completion · {squad.name}
+          {/* Collective score */}
+          <div className="rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--card-solid)] px-3 py-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-[var(--ink-faint)]">
+                Bunch score
+              </p>
+              <p className="font-display text-2xl leading-none text-[var(--ink)]">
+                {squad.competitiveScore}
+                <span className="text-sm text-[var(--ink-muted)]">/100</span>
+              </p>
+            </div>
+            <ProgressBar
+              className="mt-2"
+              value={squad.competitiveScore}
+              max={100}
+              tone="purple"
+            />
+          </div>
+
+          <p className="pt-1 text-xs font-semibold text-[var(--ink-faint)]">
+            Individual progress · {squad.name}
           </p>
-          {rankedMembers.map((m, i) => {
-            const rate =
-              m.goalDaysPlanned > 0
-                ? Math.round((m.goalDaysDone / m.goalDaysPlanned) * 100)
-                : 0;
+
+          {withPlacement.map((m) => {
             const isYou = m.id === you.id;
             return (
               <div
@@ -90,19 +127,7 @@ export function LeaderboardScreen() {
                     : "border-[var(--line)] bg-[var(--card-solid)]"
                 }`}
               >
-                <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
-                    i === 0
-                      ? "bg-[#F5C518] text-[#17151f]"
-                      : i === 1
-                        ? "bg-[#C0C7D1] text-[#17151f]"
-                        : i === 2
-                          ? "bg-[#CD7F32] text-white"
-                          : "bg-white/10 text-[var(--ink-muted)]"
-                  }`}
-                >
-                  {i + 1}
-                </span>
+                <PlacementBadge place={m.placement} />
                 <div
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
                   style={{ backgroundColor: m.color }}
@@ -117,32 +142,36 @@ export function LeaderboardScreen() {
                         you
                       </span>
                     )}
+                    {m.isBot && !isYou && (
+                      <span className="ml-1.5 text-[10px] text-[var(--ink-faint)]">
+                        demo
+                      </span>
+                    )}
+                    {m.competitiveOptOut && (
+                      <span className="ml-1.5 text-[10px] text-[var(--peach)]">
+                        opted out
+                      </span>
+                    )}
                   </p>
                   <div className="mt-1">
-                    <ProgressBar
-                      value={m.goalDaysDone}
-                      max={Math.max(1, m.goalDaysPlanned)}
-                      tone="amber"
-                    />
+                    <ProgressBar value={m.individualScore} max={100} tone="amber" />
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-display text-xl leading-none text-[var(--ink)]">
-                    {rate}%
+                    {Math.round(m.individualScore)}%
                   </p>
                   <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">
-                    {m.goalDaysDone}/{m.goalDaysPlanned}d
+                    {m.personalProtein}g
                   </p>
                 </div>
               </div>
             );
           })}
 
-          {rankedMembers.length === 0 && (
+          {withPlacement.length === 0 && (
             <div className="mt-6 text-center">
-              <p className="text-sm text-[var(--ink-muted)]">
-                No teammates yet.
-              </p>
+              <p className="text-sm text-[var(--ink-muted)]">No teammates yet.</p>
               <p className="mt-1 text-xs text-[var(--ink-faint)]">
                 Invite friends to fill your bunch.
               </p>
@@ -151,35 +180,33 @@ export function LeaderboardScreen() {
         </div>
       )}
 
-      {/* ── LEAGUE TAB ── */}
-      {tab === "league" && (
-        <div className="mt-4">
-          {leagueFetching ? (
+      {/* ── GLOBAL TAB ── */}
+      {tab === "global" && (
+        <div className="mt-4 space-y-2">
+          <p className="text-xs font-semibold text-[var(--ink-faint)]">
+            Ranked by nutrition progress · this session
+          </p>
+
+          {globalSquads === null ? (
             <p className="mt-8 text-center text-xs text-[var(--ink-faint)]">
               Loading…
             </p>
-          ) : !leagueSquads || leagueSquads.length === 0 ? (
-            <div className="mt-10 flex flex-col items-center text-center px-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--surface)]">
-                <Trophy className="h-7 w-7 text-[var(--ink-faint)]" />
-              </div>
+          ) : globalSquads.length === 0 ? (
+            <div className="mt-10 flex flex-col items-center px-4 text-center">
+              <Globe className="h-10 w-10 text-[var(--ink-faint)]" />
               <p className="mt-4 font-display text-xl text-[var(--ink)]">
                 No other bunches yet
               </p>
               <p className="mt-2 text-sm text-[var(--ink-muted)]">
-                League board fills as more people join the session.
+                Global board fills as more people join.
               </p>
             </div>
           ) : (
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-[var(--ink-faint)]">
-                Bunches in this session · ranked by XP
-              </p>
-              {leagueSquads.map((s, i) => {
+            [...globalSquads]
+              .sort((a, b) => b.competitiveScore - a.competitiveScore)
+              .map((s, i) => {
                 const isMySquad = s.id === squad.id;
-                const weekPct = Math.round(
-                  (s.weeklyGoalDays / Math.max(1, s.weeklyGoalTarget)) * 100,
-                );
+                const squadRank = rankFromRp(s.rankRp);
                 return (
                   <div
                     key={s.id}
@@ -189,19 +216,12 @@ export function LeaderboardScreen() {
                         : "border-[var(--line)] bg-[var(--card-solid)]"
                     }`}
                   >
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
-                        i === 0
-                          ? "bg-[#F5C518] text-[#17151f]"
-                          : i === 1
-                            ? "bg-[#C0C7D1] text-[#17151f]"
-                            : i === 2
-                              ? "bg-[#CD7F32] text-white"
-                              : "bg-white/10 text-[var(--ink-muted)]"
-                      }`}
-                    >
-                      {i + 1}
-                    </span>
+                    <PlacementBadge place={i + 1} />
+                    <RankBadge
+                      tier={squadRank.tier}
+                      division={squadRank.isMaster ? undefined : squadRank.division}
+                      size="sm"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-[var(--ink)]">
                         {s.name}
@@ -210,51 +230,30 @@ export function LeaderboardScreen() {
                             you
                           </span>
                         )}
+                        {s.isFirstPlace && (
+                          <Trophy className="ml-1.5 inline h-3 w-3 text-[var(--lime)]" />
+                        )}
                       </p>
-                      <p className="text-[11px] text-[var(--ink-faint)]">
-                        {s.rankLabel} · {weekPct}% weekly · {s.memberCount}{" "}
-                        {s.memberCount === 1 ? "member" : "members"}
-                      </p>
+                      <div className="mt-1">
+                        <ProgressBar
+                          value={s.competitiveScore}
+                          max={100}
+                          tone="purple"
+                        />
+                      </div>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="font-display text-xl leading-none text-[var(--ink)]">
-                        {s.rankPoints}
+                        {s.competitiveScore}
                       </p>
                       <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">
-                        XP
+                        /100 pts
                       </p>
                     </div>
                   </div>
                 );
-              })}
-            </div>
+              })
           )}
-        </div>
-      )}
-
-      {/* ── GLOBAL TAB ── */}
-      {tab === "global" && (
-        <div className="mt-10 flex flex-col items-center px-4 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--surface)]">
-            <Globe className="h-8 w-8 text-[var(--ink-faint)]" />
-          </div>
-          <p className="mt-4 font-display text-2xl text-[var(--ink)]">
-            Coming this season
-          </p>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--ink-muted)]">
-            Global rankings open after Week 4. Keep logging to qualify — your
-            bunch&apos;s consistency score will count.
-          </p>
-          <div className="mt-6 w-full rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] px-4 py-4 text-left">
-            <p className="text-xs font-semibold text-[var(--ink-faint)]">
-              How global scoring works
-            </p>
-            <ul className="mt-2 space-y-1.5 text-xs text-[var(--ink-muted)]">
-              <li>· Goal-days completed ÷ eligible × 100 = consistency score</li>
-              <li>· Shared meals add bonus points</li>
-              <li>· All 4-week participants qualify</li>
-            </ul>
-          </div>
         </div>
       )}
     </div>

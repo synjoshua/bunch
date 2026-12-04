@@ -3,17 +3,22 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import {
   AVATAR_COLORS,
+  COMPETITION_DURATION_MS,
+  COMPETITION_PRIZE_PER_MEMBER,
   DEFAULT_PROTEIN_TARGET,
+  DEFAULT_RANK_RP,
   DEFAULT_SESSION_CODE,
   GOAL_DAYS_PER_PERSON,
   QUEST_TARGET,
+  RP_RULES,
   SAMPLE_MEALS,
   SQUAD_MAX,
   SQUAD_NAMES,
   SQUAD_SIZE,
   initials,
-  rankForPoints,
+  rankFromRp,
   type ChatMessage,
+  type CompetitionResult,
   type LiveSquadCard,
   type MealIdea,
   type Member,
@@ -157,19 +162,45 @@ function humansOnSquad(squad: Squad, session: Session) {
     .filter((m): m is Member => Boolean(m && !m.isBot));
 }
 
-/** Share + 100% goals from multiple people → XP toward Gold gift card */
+function goalPercentages(m: Member): number[] {
+  const goals: Array<{ intake: number; target: number }> = [
+    { intake: m.personalProtein, target: m.proteinTarget },
+  ];
+  return goals
+    .filter((g) => g.target > 0)
+    .map((g) => Math.min(100, Math.max(0, (g.intake / g.target) * 100)));
+}
+
+function individualScore(m: Member): number {
+  const pcts = goalPercentages(m);
+  if (pcts.length === 0) return 0;
+  return pcts.reduce((a, b) => a + b, 0) / pcts.length;
+}
+
+function bunchScoreFor(squad: Squad, session: Session): number {
+  const members = squad.memberIds.map((id) => session.members[id]).filter(Boolean);
+  if (members.length === 0) return 0;
+  const total = members.reduce((acc, m) => acc + individualScore(m), 0);
+  return Math.round(total / members.length);
+}
+
+function computeRpDelta(placement: number, total: number): number {
+  if (total <= 1) return RP_RULES.first;
+  if (placement === 1) return RP_RULES.first;
+  if (placement === total) return RP_RULES.last;
+  const pct = (placement - 1) / (total - 1); // 0 = first, 1 = last
+  if (pct <= 0.25) return RP_RULES.top25;
+  if (pct <= 0.5) return RP_RULES.top50;
+  if (pct <= 0.75) return RP_RULES.bottom50;
+  return RP_RULES.bottom25;
+}
+
+/** Share + 100% goals from multiple people → team milestone */
 function applyTeamProgressBoost(
   squad: Squad,
   session: Session,
   opts?: { justCompletedGoal?: boolean; justShared?: boolean },
 ) {
-  if (opts?.justCompletedGoal) {
-    squad.rankPoints += 2;
-  }
-  if (opts?.justShared) {
-    squad.rankPoints += 1;
-  }
-
   const humans = humansOnSquad(squad, session);
   const goalsHit = humans.filter((m) => m.goalDayComplete).length;
   const shared = humans.filter((m) => m.sharedQuestToday).length;
@@ -177,16 +208,18 @@ function applyTeamProgressBoost(
 
   if (teamReady && !squad.teamGoalBoostClaimed) {
     squad.teamGoalBoostClaimed = true;
-    squad.rankPoints += 4;
     pushMessage(squad, {
       authorId: "system",
       authorName: "bunch",
       authorShort: "B",
       authorColor: "#5B50E8",
-      text: `${goalsHit} in your bunch hit 100% goals and shared plates — +4 XP toward Gold gift card!`,
+      text: `Team effort — ${goalsHit} members hit goals and shared plates today!`,
       kind: "system",
     });
   }
+
+  // suppress unused-param warnings
+  void opts;
 }
 
 function pushMessage(
@@ -234,6 +267,7 @@ function createSquad(session: Session): Squad {
       },
     ],
     rankPoints: 12,
+    rankRp: DEFAULT_RANK_RP,
     seasonWeeksHit: 2,
     questsCompletedThisSeason: 2,
     weekNumber: 3,
@@ -306,23 +340,26 @@ export function joinSession(rawCode: string, rawName: string) {
 }
 
 function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
-  const members = squad.memberIds
+  const rawMembers = squad.memberIds
     .map((id) => session.members[id])
-    .filter(Boolean)
-    .map((m) => ({
-      id: m.id,
-      name: m.name,
-      short: m.short,
-      color: m.color,
-      isYou: m.id === youId,
-      isBot: m.isBot,
-      checkedInToday: m.mealLogged || m.goalDayComplete,
-      goalDaysDone: m.goalDaysDone,
-      goalDaysPlanned: m.goalDaysPlanned,
-      personalProtein: m.personalProtein,
-      proteinTarget: m.proteinTarget,
-      goalDayComplete: m.goalDayComplete,
-    }));
+    .filter(Boolean);
+
+  const members = rawMembers.map((m) => ({
+    id: m.id,
+    name: m.name,
+    short: m.short,
+    color: m.color,
+    isYou: m.id === youId,
+    isBot: m.isBot,
+    checkedInToday: m.mealLogged || m.goalDayComplete,
+    goalDaysDone: m.goalDaysDone,
+    goalDaysPlanned: m.goalDaysPlanned,
+    personalProtein: m.personalProtein,
+    proteinTarget: m.proteinTarget,
+    goalDayComplete: m.goalDayComplete,
+    individualScore: Math.round(individualScore(m)),
+    competitiveOptOut: m.competitiveOptOut,
+  }));
 
   const humans = members.filter((m) => !m.isBot);
   const goalsHitToday = humans.filter((m) => m.goalDayComplete).length;
@@ -330,7 +367,8 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     const full = session.members[m.id];
     return Boolean(full?.sharedQuestToday);
   }).length;
-  const rank = rankForPoints(squad.rankPoints);
+  const rankRp = squad.rankRp ?? DEFAULT_RANK_RP;
+  const rank = rankFromRp(rankRp);
 
   return {
     id: squad.id,
@@ -342,6 +380,7 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     messages: [...ensureMessages(squad)].sort((a, b) => a.createdAt - b.createdAt),
     questTarget: QUEST_TARGET,
     rankPoints: squad.rankPoints,
+    rankRp,
     seasonWeeksHit: squad.seasonWeeksHit,
     questsCompletedThisSeason: squad.questsCompletedThisSeason,
     weekNumber: squad.weekNumber,
@@ -354,6 +393,10 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     giftCode: squad.giftCode ?? null,
     giftAmount: rank.reward,
     heroDemo: session.heroDemo,
+    competitiveScore: bunchScoreFor(squad, session),
+    competitionEndsAt: session.competitionEndsAt,
+    lastResult: squad.lastResult ?? null,
+    competitiveRosterIds: squad.competitiveRosterIds,
   };
 }
 
@@ -385,11 +428,11 @@ export function getMemberState(sessionCode: string, memberId: string) {
   const squadCount = Object.keys(session.squads).length;
 
   const sortedSquadIds = Object.values(session.squads)
-    .sort(
-      (a, b) =>
-        (b.rankPoints - a.rankPoints) ||
-        ((b.weeklyProgress ?? 0) - (a.weeklyProgress ?? 0)),
-    )
+    .sort((a, b) => {
+      const scoreDiff = bunchScoreFor(b, session) - bunchScoreFor(a, session);
+      if (scoreDiff !== 0) return scoreDiff;
+      return (b.rankRp ?? DEFAULT_RANK_RP) - (a.rankRp ?? DEFAULT_RANK_RP);
+    })
     .map((s) => s.id);
   const leaderboardPosition = sortedSquadIds.indexOf(squad.id) + 1;
   const leaderboardTotal = sortedSquadIds.length;
@@ -562,7 +605,7 @@ export function redeemGiftCard(sessionCode: string, memberId: string) {
   const squad = session.squads[member.squadId];
   if (!squad) throw new Error("Bunch not found.");
 
-  const rank = rankForPoints(squad.rankPoints);
+  const rank = rankFromRp(squad.rankRp ?? DEFAULT_RANK_RP);
   if (rank.reward === 0) {
     throw new Error("Reach Silver rank or higher to redeem a gift card.");
   }
@@ -820,12 +863,9 @@ export function advanceWeek(sessionCode: string, memberId: string) {
   const squad = session.squads[member.squadId];
   if (!squad) throw new Error("Bunch not found.");
 
-  const target = weeklyTargetFor(squad, session) || SQUAD_SIZE * GOAL_DAYS_PER_PERSON;
-  const done = weeklyDoneFor(squad, session);
-  const pct = done / target;
-  if (pct >= 0.75) {
+  const compScore = bunchScoreFor(squad, session) / 100;
+  if (compScore >= 0.75) {
     squad.seasonWeeksHit = Math.min(4, squad.seasonWeeksHit + 1);
-    squad.rankPoints += 4;
   }
   if (squad.mealIdeas.length >= QUEST_TARGET) {
     squad.questsCompletedThisSeason = Math.min(
@@ -833,6 +873,17 @@ export function advanceWeek(sessionCode: string, memberId: string) {
       squad.questsCompletedThisSeason + 1,
     );
   }
+
+  // ── Rank Point (RP) calculation — placement-based ──
+  const allSquadScores = Object.values(session.squads).map((s) => ({
+    id: s.id,
+    score: bunchScoreFor(s, session),
+  }));
+  allSquadScores.sort((a, b) => b.score - a.score);
+  const squadCount = allSquadScores.length;
+  const placement = allSquadScores.findIndex((s) => s.id === squad.id) + 1;
+  const rpDelta = computeRpDelta(placement, squadCount);
+  squad.rankRp = Math.max(0, (squad.rankRp ?? DEFAULT_RANK_RP) + rpDelta);
   if (member.mealLogged || member.goalDayComplete) {
     member.weeksParticipated = Math.min(4, member.weeksParticipated + 1);
   }
@@ -872,8 +923,7 @@ export function getLiveBoard(sessionCode: string): {
   // Sort raw squads before mapping so position indices are correct.
   const sortedRaw = Object.values(session.squads).sort((a, b) =>
     demoStarted
-      ? (b.rankPoints - a.rankPoints) ||
-        ((b.weeklyProgress ?? 0) - (a.weeklyProgress ?? 0))
+      ? bunchScoreFor(b, session) - bunchScoreFor(a, session)
       : b.memberIds.length - a.memberIds.length,
   );
 
@@ -883,7 +933,8 @@ export function getLiveBoard(sessionCode: string): {
         .filter(Boolean);
       const humans = members.filter((m) => !m.isBot);
       const bots = members.filter((m) => m.isBot);
-      const rank = rankForPoints(squad.rankPoints);
+      const squadRp = squad.rankRp ?? DEFAULT_RANK_RP;
+      const rank = rankFromRp(squadRp);
       const target = Math.max(
         weeklyTargetFor(squad, session),
         members.length * GOAL_DAYS_PER_PERSON,
@@ -903,7 +954,10 @@ export function getLiveBoard(sessionCode: string): {
         questTarget: QUEST_TARGET,
         rankLabel: rank.label,
         rankPoints: squad.rankPoints,
+        rankRp: squadRp,
         reward: rank.reward,
+        competitiveScore: bunchScoreFor(squad, session),
+        isFirstPlace: session.firstPlaceSquadIds?.includes(squad.id) ?? false,
       } satisfies LiveSquadCard;
     });
 
@@ -928,6 +982,10 @@ export function getLiveBoard(sessionCode: string): {
 export function startDemo(sessionCode: string) {
   const session = ensureSession(sessionCode);
   session.demoStarted = true;
+  session.competitionEndsAt = Date.now() + COMPETITION_DURATION_MS;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.firstPlaceSquadIds = [];
   for (const squad of Object.values(session.squads)) {
     pushMessage(squad, {
       authorId: "system",
@@ -940,6 +998,87 @@ export function startDemo(sessionCode: string) {
   }
   touch(session);
   return getLiveBoard(session.code);
+}
+
+export function finalizeCompetition(sessionCode: string) {
+  const session = ensureSession(sessionCode);
+  if (session.competitionFinalized) {
+    return getLiveBoard(sessionCode);
+  }
+
+  const sortedSquads = Object.values(session.squads).sort(
+    (a, b) => bunchScoreFor(b, session) - bunchScoreFor(a, session),
+  );
+  const total = sortedSquads.length;
+  const competitionId = session.competitionId ?? randomUUID();
+  const firstPlaceSquadIds: string[] = [];
+
+  sortedSquads.forEach((squad, idx) => {
+    const placement = idx + 1;
+    const rpBefore = squad.rankRp ?? DEFAULT_RANK_RP;
+    const rpDelta = computeRpDelta(placement, total);
+    const rpAfter = Math.max(0, rpBefore + rpDelta);
+    squad.rankRp = rpAfter;
+    const isFirstPlace = placement === 1;
+    if (isFirstPlace) firstPlaceSquadIds.push(squad.id);
+
+    const result: CompetitionResult = {
+      competitionId,
+      finalizedAt: Date.now(),
+      placement,
+      totalSquads: total,
+      rpDelta,
+      rankRpBefore: rpBefore,
+      rankRpAfter: rpAfter,
+      isFirstPlace,
+      prizePerMember: isFirstPlace ? COMPETITION_PRIZE_PER_MEMBER : 0,
+    };
+    if (!squad.resultHistory) squad.resultHistory = [];
+    squad.resultHistory.push(result);
+    squad.lastResult = result;
+
+    pushMessage(squad, {
+      authorId: "system",
+      authorName: "bunch",
+      authorShort: "B",
+      authorColor: "#5B50E8",
+      text: isFirstPlace
+        ? `Competition over — you finished 1st of ${total}! +${rpDelta} RP and $${COMPETITION_PRIZE_PER_MEMBER}/member prize.`
+        : `Competition over — ${placement} of ${total}. ${rpDelta >= 0 ? "+" : ""}${rpDelta} RP.`,
+      kind: "system",
+    });
+  });
+
+  session.competitionFinalized = true;
+  session.firstPlaceSquadIds = firstPlaceSquadIds;
+  touch(session);
+  return getLiveBoard(sessionCode);
+}
+
+export function startNewCompetitionPeriod(sessionCode: string) {
+  const session = ensureSession(sessionCode);
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.firstPlaceSquadIds = [];
+  session.competitionEndsAt = Date.now() + COMPETITION_DURATION_MS;
+
+  for (const squad of Object.values(session.squads)) {
+    squad.lastResult = undefined;
+    for (const id of squad.memberIds) {
+      const m = session.members[id];
+      if (!m) continue;
+      m.personalProtein = m.isBot ? m.proteinTarget : 40;
+      m.goalDayComplete = m.isBot;
+      m.mealLogged = m.isBot;
+      m.sharedQuestToday = false;
+      m.goalDaysDone = 0;
+    }
+    squad.mealIdeas = [];
+    squad.teamGoalBoostClaimed = false;
+    squad.weeklyProgress = 0;
+  }
+  touch(session);
+  return getLiveBoard(sessionCode);
 }
 
 export function resetSession(sessionCode: string) {
@@ -1198,6 +1337,224 @@ function seedScenarioF(session: Session): ScenarioResult {
   };
 }
 
+function seedScenarioX(session: Session): ScenarioResult {
+  // Team Alpha: [100, 100, 90, 60, 50] → 80 pts
+  const alpha = createSquad(session);
+  alpha.name = "Team Alpha";
+  alpha.open = false;
+  const alphaProteins = [120, 120, 108, 72, 60];
+  const alphaNames = ["Maya", "Leo", "Sam", "Jordan", "Avery"];
+  alphaProteins.forEach((protein, i) => {
+    addDemoBot(session, alpha, alphaNames[i], {
+      protein, goalDone: protein >= 120, shared: i < 3,
+      goalDaysDone: i < 3 ? 3 : 1, colorIdx: i + 1,
+    });
+  });
+
+  // Team Beta: all 100% (one at 150g to verify cap) → 100 pts
+  const beta = createSquad(session);
+  beta.name = "Team Beta";
+  beta.open = false;
+  const betaProteins = [150, 120, 120, 120, 120];
+  const betaNames = ["Riley", "Casey", "Quinn", "Harper", "Reese"];
+  betaProteins.forEach((protein, i) => {
+    addDemoBot(session, beta, betaNames[i], {
+      protein, goalDone: true, shared: true, goalDaysDone: 4, colorIdx: i + 2,
+    });
+  });
+
+  // Team Gamma: [100, 60, 0, 0, 0] → 32 pts
+  const gamma = createSquad(session);
+  gamma.name = "Team Gamma";
+  gamma.open = false;
+  const gammaProteins = [120, 72, 0, 0, 0];
+  const gammaNames = ["Morgan", "Skyler", "Drew", "Cameron", "Parker"];
+  gammaProteins.forEach((protein, i) => {
+    addDemoBot(session, gamma, gammaNames[i], {
+      protein, goalDone: protein >= 120, shared: protein > 0,
+      goalDaysDone: protein > 60 ? 2 : 0, colorIdx: i + 1,
+    });
+  });
+
+  session.demoStarted = true;
+  session.competitionEndsAt = Date.now() + COMPETITION_DURATION_MS;
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "X",
+    instructions: `Test fixture on code "${session.code}". Expected: Team Beta 100 pts (1st), Team Alpha 80 pts (2nd), Team Gamma 32 pts (3rd). Team Beta member with 150g protein caps at 100%.`,
+  };
+}
+
+/** PA — 3 squads mid-competition: leader at 85 pts, mid at 65 pts, trailer at 30 pts. */
+function seedScenarioPA(session: Session): ScenarioResult {
+  const squads = [
+    { name: "Plate Patrol",  proteins: [120, 108, 90, 72],  rankRp: 650 },
+    { name: "Goal Bunch",    proteins: [120, 72, 60, 48],   rankRp: 450 },
+    { name: "Fuel Friends",  proteins: [36, 24, 0, 0],      rankRp: 300 },
+  ];
+  const memberNames = [
+    ["Maya", "Leo", "Sam", "Jordan"],
+    ["Avery", "Riley", "Casey", "Quinn"],
+    ["Morgan", "Skyler", "Drew", "Cameron"],
+  ];
+
+  for (let si = 0; si < squads.length; si++) {
+    const def = squads[si];
+    const squad = createSquad(session);
+    squad.name = def.name;
+    squad.rankRp = def.rankRp;
+    squad.open = si === 0;
+    const names = memberNames[si];
+    def.proteins.forEach((protein, i) => {
+      addDemoBot(session, squad, names[i], {
+        protein, goalDone: protein >= 120, shared: protein > 60,
+        goalDaysDone: protein > 60 ? 3 : 0, colorIdx: i + si,
+      });
+    });
+  }
+
+  session.demoStarted = true;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.competitionEndsAt = Date.now() + 15 * 60 * 1000; // 15 min left
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "PA",
+    instructions: `Participants join code "${session.code}". Plate Patrol leads at ~85 pts. Use the Finalize button on this panel to end the competition and distribute RP.`,
+  };
+}
+
+/** PB — Competition finalized; your squad (Plate Patrol) placed 2nd of 3. */
+function seedScenarioPB(session: Session): ScenarioResult {
+  const squads = [
+    { name: "Goal Bunch",   proteins: [120, 120, 108, 96], rankRp: 500, open: false },
+    { name: "Plate Patrol", proteins: [120, 108, 90, 72],  rankRp: 650, open: true },
+    { name: "Fuel Friends", proteins: [36, 24, 0, 0],      rankRp: 350, open: false },
+  ];
+  const memberNames = [
+    ["Avery", "Riley", "Casey", "Quinn"],
+    ["Maya", "Leo", "Sam", "Jordan"],
+    ["Morgan", "Skyler", "Drew", "Cameron"],
+  ];
+
+  for (let si = 0; si < squads.length; si++) {
+    const def = squads[si];
+    const squad = createSquad(session);
+    squad.name = def.name;
+    squad.rankRp = def.rankRp;
+    squad.open = def.open;
+    const names = memberNames[si];
+    def.proteins.forEach((protein, i) => {
+      addDemoBot(session, squad, names[i], {
+        protein, goalDone: protein >= 120, shared: protein > 60,
+        goalDaysDone: protein > 60 ? 3 : 0, colorIdx: i + si,
+      });
+    });
+  }
+
+  session.demoStarted = true;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.competitionEndsAt = Date.now() + 60_000;
+  touch(session);
+  finalizeCompetition(session.code);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "PB",
+    instructions: `Participants join code "${session.code}". Competition results are in — Plate Patrol placed 2nd. The results overlay fires when participants open the app.`,
+  };
+}
+
+/** PC — Competition finalized; your squad (Plate Patrol) placed 1st and wins the prize. */
+function seedScenarioPC(session: Session): ScenarioResult {
+  const squads = [
+    { name: "Plate Patrol", proteins: [120, 120, 120, 108], rankRp: 650, open: true },
+    { name: "Goal Bunch",   proteins: [120, 96, 72, 48],    rankRp: 500, open: false },
+    { name: "Fuel Friends", proteins: [60, 24, 0, 0],       rankRp: 300, open: false },
+  ];
+  const memberNames = [
+    ["Maya", "Leo", "Sam", "Jordan"],
+    ["Avery", "Riley", "Casey", "Quinn"],
+    ["Morgan", "Skyler", "Drew", "Cameron"],
+  ];
+
+  for (let si = 0; si < squads.length; si++) {
+    const def = squads[si];
+    const squad = createSquad(session);
+    squad.name = def.name;
+    squad.rankRp = def.rankRp;
+    squad.open = def.open;
+    const names = memberNames[si];
+    def.proteins.forEach((protein, i) => {
+      addDemoBot(session, squad, names[i], {
+        protein, goalDone: protein >= 120, shared: protein > 80,
+        goalDaysDone: protein >= 120 ? 4 : protein > 60 ? 2 : 0, colorIdx: i + si,
+      });
+    });
+  }
+
+  session.demoStarted = true;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.competitionEndsAt = Date.now() + 60_000;
+  touch(session);
+  finalizeCompetition(session.code);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "PC",
+    instructions: `Participants join code "${session.code}". Plate Patrol won 1st place! +100 RP and $${COMPETITION_PRIZE_PER_MEMBER}/member prize. Results overlay and Loot screen prize voucher are both live.`,
+  };
+}
+
+/** PD — Inactive opt-out: one teammate has opted out of the competition. */
+function seedScenarioPD(session: Session): ScenarioResult {
+  const squad = createSquad(session);
+  squad.name = "Rank Raisers";
+  squad.rankRp = 550;
+  squad.open = true;
+
+  const pdBots: Array<{ name: string; protein: number; goalDone: boolean; shared: boolean; goalDaysDone: number; optOut?: boolean }> = [
+    { name: "Harper", protein: 128, goalDone: true,  shared: true,  goalDaysDone: 4 },
+    { name: "Reese",  protein: 108, goalDone: false, shared: true,  goalDaysDone: 3 },
+    { name: "Drew",   protein: 0,   goalDone: false, shared: false, goalDaysDone: 0, optOut: true },
+  ];
+
+  pdBots.forEach((b, i) => {
+    const bot = addDemoBot(session, squad, b.name, {
+      protein: b.protein, goalDone: b.goalDone, shared: b.shared,
+      goalDaysDone: b.goalDaysDone, colorIdx: i + 1,
+    });
+    if (b.optOut) bot.competitiveOptOut = true;
+  });
+
+  pushMessage(squad, {
+    authorId: "system",
+    authorName: "bunch",
+    authorShort: "B",
+    authorColor: "#5B50E8",
+    text: "Drew opted out of this week's competition. The bunch keeps competing with the remaining members.",
+    kind: "system",
+  });
+
+  session.demoStarted = true;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.competitionEndsAt = Date.now() + 2 * 24 * 60 * 60 * 1000;
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "PD",
+    instructions: `Participants join code "${session.code}". Drew has opted out of competing this week (shown in the leaderboard with an opt-out badge). The bunch still competes with the remaining 3 active members.`,
+  };
+}
+
 export function seedScenario(scenarioId: string, sessionCode: string): ScenarioResult {
   resetSession(sessionCode);
   const store = loadStore();
@@ -1211,6 +1568,11 @@ export function seedScenario(scenarioId: string, sessionCode: string): ScenarioR
     case "D": return seedScenarioD(session);
     case "E": return seedScenarioE(session);
     case "F": return seedScenarioF(session);
+    case "X": return seedScenarioX(session);
+    case "PA": return seedScenarioPA(session);
+    case "PB": return seedScenarioPB(session);
+    case "PC": return seedScenarioPC(session);
+    case "PD": return seedScenarioPD(session);
     default:
       touch(session);
       return {

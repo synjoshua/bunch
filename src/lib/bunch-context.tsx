@@ -11,12 +11,12 @@ import {
   type ReactNode,
 } from "react";
 import {
+  DEFAULT_RANK_RP,
   DEFAULT_SESSION_CODE,
-  RANKS,
   SAMPLE_MEALS,
-  rankForPoints,
+  rankFromRp,
+  type FullRank,
   type Member,
-  type RankId,
   type SquadView,
 } from "./types";
 
@@ -48,7 +48,7 @@ type BunchState = {
   you: Member | null;
   squad: SquadView | null;
   sessionStats: SessionStats | null;
-  rankUpTo: RankId | null;
+  rankUpTo: FullRank | null;
   clearRankUp: () => void;
   leaderboardPosition: number | null;
   leaderboardTotal: number | null;
@@ -92,8 +92,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
   const [sessionStats, setSessionStats] = useState<SessionStats | null>(null);
   const [leaderboardPosition, setLeaderboardPosition] = useState<number | null>(null);
   const [leaderboardTotal, setLeaderboardTotal] = useState<number | null>(null);
-  const [rankUpTo, setRankUpTo] = useState<RankId | null>(null);
-  const prevRankIdRef = useRef<RankId | null>(null);
+  const [rankUpTo, setRankUpTo] = useState<FullRank | null>(null);
+  const prevRpRef = useRef<number | null>(null);
 
   const applyState = useCallback(
     (data: {
@@ -178,21 +178,22 @@ export function BunchProvider({ children }: { children: ReactNode }) {
     }
   }, [memberId, screen, sessionStats]);
 
-  // Detect rank-tier upgrades between polls and surface them to the UI.
+  // Detect subdivision / tier promotions between polls and surface them to the UI.
   useEffect(() => {
     if (!squad) {
-      prevRankIdRef.current = null;
+      prevRpRef.current = null;
       return;
     }
-    const newRank = rankForPoints(squad.rankPoints);
-    const prevId = prevRankIdRef.current;
-    if (prevId !== null && prevId !== newRank.id) {
-      const prevPts = RANKS.find((r) => r.id === prevId)?.pointsNeeded ?? 0;
-      if (newRank.pointsNeeded > prevPts) {
-        setRankUpTo(newRank.id);
+    const rp = squad.rankRp ?? DEFAULT_RANK_RP;
+    const prevRp = prevRpRef.current;
+    if (prevRp !== null && rp > prevRp) {
+      const prevRank = rankFromRp(prevRp);
+      const newRank = rankFromRp(rp);
+      if (newRank.rpStart > prevRank.rpStart) {
+        setRankUpTo(newRank);
       }
     }
-    prevRankIdRef.current = newRank.id;
+    prevRpRef.current = rp;
   }, [squad]);
 
   const clearRankUp = useCallback(() => setRankUpTo(null), []);

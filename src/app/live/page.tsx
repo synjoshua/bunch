@@ -314,9 +314,6 @@ function SquadCard({
   waiting: boolean;
   newRankLabel?: string;
 }) {
-  const weekPct = Math.round(
-    (squad.weeklyGoalDays / Math.max(1, squad.weeklyGoalTarget)) * 100,
-  );
   const open = Math.max(0, SQUAD_SIZE - squad.memberCount);
 
   if (waiting) {
@@ -384,12 +381,12 @@ function SquadCard({
           <div>
             <h2 className="font-display text-2xl text-[var(--ink)]">{squad.name}</h2>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              {squad.memberCount} members · {squad.rankLabel} · {squad.rankPoints} XP
+              {squad.memberCount} members · {squad.rankLabel}
             </p>
           </div>
         </div>
         <span className="rounded-full bg-[var(--lime)] px-2.5 py-1 text-xs font-bold text-[var(--ink-on-bright)]">
-          {weekPct}%
+          {squad.competitiveScore}pts
         </span>
       </div>
 

@@ -2,7 +2,7 @@
 
 import { Avatar, Button, ProgressBar, SectionCard } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
-import { rankForPoints } from "@/lib/types";
+import { DEFAULT_RANK_RP, rankFromRp } from "@/lib/types";
 import { CalendarDays, LogOut, Trophy } from "lucide-react";
 
 export function ProfileScreen() {
@@ -12,7 +12,7 @@ export function ProfileScreen() {
   if (!you || !squad) return null;
 
   const people = squad.members.filter((m) => !m.isBot);
-  const rank = rankForPoints(squad.rankPoints);
+  const rank = rankFromRp(squad.rankRp ?? DEFAULT_RANK_RP);
   const proteinPct = Math.min(
     100,
     Math.round((you.personalProtein / Math.max(1, you.proteinTarget)) * 100),
@@ -75,10 +75,10 @@ export function ProfileScreen() {
           <p className="mt-2 text-xs text-[var(--ink-faint)]">Bunch medal</p>
           <p className="font-display text-xl text-[var(--ink)]">{rank.label}</p>
           <p className="text-[11px] text-[var(--ink-muted)]">
-            {squad.rankPoints} XP
-            {rank.id === "gold" || rank.id === "platinum"
+            {squad.rankRp ?? 0} RP
+            {rank.reward > 0
               ? " · gift card unlocked"
-              : " · climb to Gold"}
+              : " · earn RP to climb"}
           </p>
         </SectionCard>
         <SectionCard className="p-4" glass={false}>

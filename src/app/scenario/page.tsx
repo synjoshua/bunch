@@ -46,6 +46,41 @@ const SCENARIOS: ScenarioDef[] = [
   },
 ];
 
+const P_SCENARIOS: ScenarioDef[] = [
+  {
+    id: "PA",
+    label: "Live competition",
+    description:
+      "3 bunches racing: Plate Patrol leads at ~85 pts, Goal Bunch at ~65, Fuel Friends trailing at ~30. Use Finalize below to end the competition.",
+    code: "DEMO-PA",
+    color: "#5B50E8",
+  },
+  {
+    id: "PB",
+    label: "2nd place result",
+    description:
+      "Competition finalized. Plate Patrol placed 2nd of 3. The results overlay fires when participants open the app.",
+    code: "DEMO-PB",
+    color: "#C0C7D1",
+  },
+  {
+    id: "PC",
+    label: "1st place prize!",
+    description:
+      "Competition finalized. Plate Patrol won 1st — +100 RP and $5/member prize. Results overlay + Loot prize section both active.",
+    code: "DEMO-PC",
+    color: "#dfff83",
+  },
+  {
+    id: "PD",
+    label: "Opt-out demo",
+    description:
+      "Drew has opted out of competing this week. The bunch competes with the remaining 3 active members.",
+    code: "DEMO-PD",
+    color: "#ffb9a6",
+  },
+];
+
 type BoardStatus = {
   humanCount: number;
   squadCount: number;
@@ -192,6 +227,93 @@ export default function ScenarioPage() {
               </button>
             </div>
           ))}
+        </div>
+
+        {/* Part 05 scenarios */}
+        <p className="mt-8 font-display text-xl text-[var(--ink)]">Part 05 — Competition</p>
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">Rank progression, results overlays, and prize demos.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {P_SCENARIOS.map((s) => (
+            <div
+              key={s.id}
+              className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold text-[#17151f]"
+                  style={{ background: s.color }}
+                >
+                  {s.id}
+                </div>
+                <span className="rounded-full border border-[var(--line)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--ink-faint)]">
+                  {s.code}
+                </span>
+              </div>
+              <p className="mt-3 font-display text-lg text-[var(--ink)]">{s.label}</p>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
+                {s.description}
+              </p>
+              <button
+                type="button"
+                disabled={loading !== null}
+                onClick={() => void loadScenario(s)}
+                className="mt-4 w-full rounded-full bg-[var(--surface)] py-2.5 text-sm font-extrabold text-[var(--ink)] disabled:opacity-50"
+                style={loading === s.id ? { opacity: 0.6 } : undefined}
+              >
+                {loading === s.id ? "Loading…" : `Load ${s.id}`}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Competition controls */}
+        <div className="mt-6 rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5">
+          <p className="font-display text-xl text-[var(--ink)]">Competition controls</p>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            Applies to session <code className="font-bold">{customCode}</code>
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={loading !== null}
+              onClick={async () => {
+                setLoading("finalize");
+                try {
+                  await fetch("/api/scenario", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "finalize", sessionCode: customCode }),
+                  });
+                  setResult({ message: `Competition finalized on ${customCode}. RP distributed.` });
+                  void fetchStatus(customCode);
+                } finally { setLoading(null); }
+              }}
+              className="rounded-[16px] border border-[var(--line)] bg-[var(--surface)] px-3 py-3 text-left disabled:opacity-50"
+            >
+              <p className="text-xs font-extrabold text-[var(--ink)]">Finalize competition</p>
+              <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">Award RP + prizes to all squads</p>
+            </button>
+            <button
+              type="button"
+              disabled={loading !== null}
+              onClick={async () => {
+                setLoading("newPeriod");
+                try {
+                  await fetch("/api/scenario", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "newPeriod", sessionCode: customCode }),
+                  });
+                  setResult({ message: `New competition period started on ${customCode}.` });
+                  void fetchStatus(customCode);
+                } finally { setLoading(null); }
+              }}
+              className="rounded-[16px] border border-[var(--line)] bg-[var(--surface)] px-3 py-3 text-left disabled:opacity-50"
+            >
+              <p className="text-xs font-extrabold text-[var(--ink)]">New period</p>
+              <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">Reset scores, start fresh race</p>
+            </button>
+          </div>
         </div>
 
         {/* Hero state demo */}
