@@ -3,7 +3,7 @@
 import { RankBadge } from "@/components/RankBadge";
 import { ProgressBar, ScreenHeader } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
-import { rankFromRp, type LiveSquadCard } from "@/lib/types";
+import { TITLES, rankFromRp, type LiveSquadCard } from "@/lib/types";
 import { AlertTriangle, Flag, Globe, Trophy, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -183,6 +183,11 @@ export function LeaderboardScreen() {
                       </span>
                     )}
                   </p>
+                  {m.equippedTitle && (
+                    <p className="text-[10px] text-[var(--lime)]">
+                      {TITLES[m.equippedTitle].emoji} {TITLES[m.equippedTitle].name}
+                    </p>
+                  )}
                   <div className="mt-1">
                     <ProgressBar value={m.individualScore} max={100} tone="amber" />
                   </div>

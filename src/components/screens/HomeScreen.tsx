@@ -7,6 +7,7 @@ import {
   DEFAULT_RANK_RP,
   FOOD_SHOTS,
   SAMPLE_MEALS,
+  TITLES,
   rankFromRp,
   type Member,
   type SquadView,
@@ -557,6 +558,7 @@ export function HomeScreen() {
     goTo,
     sendChat,
     loading,
+    reactToPost,
   } = useBunch();
   const [chatDraft, setChatDraft] = useState("");
 
@@ -848,13 +850,25 @@ export function HomeScreen() {
                     alt={msg.mealTitle || "meal"}
                     className="aspect-square w-full object-cover"
                   />
-                  <button
-                    type="button"
-                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm"
-                    aria-label="Like"
-                  >
-                    <Heart className="h-3.5 w-3.5 text-white" strokeWidth={2} />
-                  </button>
+                  {(() => {
+                    const heartReactors = msg.reactions?.["❤️"] ?? [];
+                    const hearted = heartReactors.includes(you.id);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => void reactToPost(msg.id, "❤️")}
+                        className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-sm transition-colors ${
+                          hearted ? "bg-red-500/80" : "bg-black/50"
+                        }`}
+                        aria-label="Like"
+                      >
+                        <Heart
+                          className={`h-3.5 w-3.5 ${hearted ? "fill-white text-white" : "text-white"}`}
+                          strokeWidth={2}
+                        />
+                      </button>
+                    );
+                  })()}
                   <div
                     className="absolute bottom-2 left-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-[9px] font-bold text-white ring-[1.5px] ring-white/40"
                     style={{ backgroundColor: msg.authorColor }}
@@ -867,6 +881,11 @@ export function HomeScreen() {
                       <span className="text-[8px] font-extrabold text-[#17151f]">Review</span>
                     </div>
                   )}
+                  {msg.authorTitle && (
+                    <div className="absolute bottom-2 right-2 rounded-full bg-black/60 px-1.5 py-0.5 text-[8px] font-bold text-[var(--lime)] backdrop-blur-sm">
+                      {TITLES[msg.authorTitle].emoji}
+                    </div>
+                  )}
                 </div>
                 <div className="px-3 pb-3 pt-2">
                   <p className="truncate text-xs font-semibold text-[var(--ink)]">
@@ -875,6 +894,10 @@ export function HomeScreen() {
                   <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
                     {msg.authorId === you.id ? "You" : msg.authorName}
                     {typeof msg.protein === "number" ? ` · +${msg.protein}g` : ""}
+                    {(() => {
+                      const total = Object.values(msg.reactions ?? {}).reduce((s, arr) => s + arr.length, 0);
+                      return total > 0 ? ` · ❤️ ${total}` : "";
+                    })()}
                   </p>
                 </div>
               </div>

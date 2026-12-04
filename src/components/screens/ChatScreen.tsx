@@ -2,7 +2,8 @@
 
 import { Avatar, Button, ProgressBar } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
-import { ArrowLeft, Send } from "lucide-react";
+import { TITLES } from "@/lib/types";
+import { ArrowLeft, Send, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const QUICK = [
@@ -12,8 +13,10 @@ const QUICK = [
   "Who still needs a goal-day?",
 ];
 
+const REACTION_EMOJIS = ["🔥", "👏", "😮", "❤️"];
+
 export function ChatScreen() {
-  const { squad, you, sendChat, loading, goTo } = useBunch();
+  const { squad, you, sendChat, loading, goTo, reactToPost } = useBunch();
   const [draft, setDraft] = useState("");
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -97,6 +100,22 @@ export function ChatScreen() {
           </div>
         ) : (
           squad.messages.map((msg) => {
+            // ── Announcement messages ──
+            if (msg.announcementType) {
+              return (
+                <div
+                  key={msg.id}
+                  className="mx-auto max-w-[94%] rounded-[18px] border border-[var(--lime)]/25 bg-[var(--lime)]/8 px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--lime)]" />
+                    <p className="text-xs font-semibold text-[var(--lime)]">Bunch Bot</p>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--ink)]">{msg.text}</p>
+                </div>
+              );
+            }
+
             if (msg.kind === "system") {
               return (
                 <div
@@ -109,6 +128,7 @@ export function ChatScreen() {
             }
 
             const mine = msg.authorId === you.id;
+            const totalReactions = Object.values(msg.reactions ?? {}).reduce((s, arr) => s + arr.length, 0);
 
             if (msg.kind === "meal") {
               return (
@@ -139,6 +159,11 @@ export function ChatScreen() {
                     <div className="px-3 py-2.5">
                       <p className="text-[11px] font-bold text-[var(--peach)]">
                         {mine ? "You" : msg.authorName} · plated
+                        {msg.authorTitle && (
+                          <span className="ml-1.5 font-normal text-[var(--lime)]">
+                            {TITLES[msg.authorTitle].emoji} {TITLES[msg.authorTitle].name}
+                          </span>
+                        )}
                       </p>
                       <p className="mt-0.5 font-display text-base text-[var(--ink)]">
                         {msg.mealTitle || "Meal"}
@@ -152,6 +177,33 @@ export function ChatScreen() {
                           : null}
                       </p>
                       <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{msg.text}</p>
+                    </div>
+                    {/* Reactions */}
+                    <div className="flex items-center gap-1.5 border-t border-[var(--lime)]/10 px-3 py-2">
+                      {REACTION_EMOJIS.map((emoji) => {
+                        const reactors = msg.reactions?.[emoji] ?? [];
+                        const reacted = reactors.includes(you.id);
+                        return (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => void reactToPost(msg.id, emoji)}
+                            className={`flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs transition-colors ${
+                              reacted
+                                ? "bg-[var(--lime)]/20 text-[var(--lime)]"
+                                : "bg-[var(--surface)] text-[var(--ink-muted)]"
+                            }`}
+                          >
+                            {emoji}
+                            {reactors.length > 0 && (
+                              <span className="text-[10px] font-bold">{reactors.length}</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                      {totalReactions === 0 && (
+                        <span className="text-[10px] text-[var(--ink-faint)]">React</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -170,19 +222,63 @@ export function ChatScreen() {
                     size="sm"
                   />
                 ) : null}
-                <div
-                  className={`max-w-[78%] rounded-[18px] px-3.5 py-2.5 ${
-                    mine
-                      ? "rounded-br-md bg-[var(--bubble-me)] text-white"
-                      : "rounded-bl-md bg-[var(--bubble-them)] text-[var(--ink)]"
-                  }`}
-                >
-                  {!mine ? (
-                    <p className="mb-0.5 text-[11px] font-bold text-[var(--peach)]">
-                      {msg.authorName}
-                    </p>
-                  ) : null}
-                  <p className="text-sm leading-snug">{msg.text}</p>
+                <div className={`max-w-[78%] ${mine ? "" : ""}`}>
+                  <div
+                    className={`rounded-[18px] px-3.5 py-2.5 ${
+                      mine
+                        ? "rounded-br-md bg-[var(--bubble-me)] text-white"
+                        : "rounded-bl-md bg-[var(--bubble-them)] text-[var(--ink)]"
+                    }`}
+                  >
+                    {!mine ? (
+                      <p className="mb-0.5 text-[11px] font-bold text-[var(--peach)]">
+                        {msg.authorName}
+                        {msg.authorTitle && (
+                          <span className="ml-1 font-normal text-[var(--lime)]">
+                            {TITLES[msg.authorTitle].emoji}
+                          </span>
+                        )}
+                      </p>
+                    ) : null}
+                    <p className="text-sm leading-snug">{msg.text}</p>
+                  </div>
+                  {/* Reactions row for chat messages */}
+                  <div className={`mt-1 flex gap-1 ${mine ? "justify-end" : "justify-start"}`}>
+                    {REACTION_EMOJIS.map((emoji) => {
+                      const reactors = msg.reactions?.[emoji] ?? [];
+                      const reacted = reactors.includes(you.id);
+                      if (reactors.length === 0 && !reacted) return null;
+                      return (
+                        <button
+                          key={emoji}
+                          type="button"
+                          onClick={() => void reactToPost(msg.id, emoji)}
+                          className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] transition-colors ${
+                            reacted
+                              ? "bg-[var(--lime)]/20 text-[var(--lime)]"
+                              : "bg-[var(--surface)] text-[var(--ink-muted)]"
+                          }`}
+                        >
+                          {emoji}
+                          <span className="font-bold">{reactors.length}</span>
+                        </button>
+                      );
+                    })}
+                    {Object.values(msg.reactions ?? {}).every((arr) => arr.length === 0) && (
+                      <div className="flex gap-1">
+                        {REACTION_EMOJIS.slice(0, 2).map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => void reactToPost(msg.id, emoji)}
+                            className="rounded-full bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--ink-faint)] opacity-0 transition-opacity hover:opacity-100"
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             );

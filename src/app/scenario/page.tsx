@@ -92,6 +92,25 @@ const I_SCENARIOS: ScenarioDef[] = [
   },
 ];
 
+const T_SCENARIOS: ScenarioDef[] = [
+  {
+    id: "PF",
+    label: "Titles demo",
+    description:
+      "Title Trackers bunch: bot teammates have pre-unlocked titles (Protein Maxxer, Yapper, Comeback Kid) equipped and visible. Join and log a meal to unlock your first title.",
+    code: "DEMO-PF",
+    color: "#dfff83",
+  },
+  {
+    id: "PG",
+    label: "Comeback Kid",
+    description:
+      "Comeback Crew: participant joins with a missed-day flag set. Log a meal to earn the Comeback Kid title — Bunch Bot announces it in chat.",
+    code: "DEMO-PG",
+    color: "#7C74F0",
+  },
+];
+
 type BoardStatus = {
   humanCount: number;
   squadCount: number;
@@ -289,6 +308,43 @@ export default function ScenarioPage() {
         <p className="mt-1 text-xs text-[var(--ink-muted)]">Competitive integrity flags, disqualification, and RP gating.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {I_SCENARIOS.map((s) => (
+            <div
+              key={s.id}
+              className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold text-[#17151f]"
+                  style={{ background: s.color }}
+                >
+                  {s.id}
+                </div>
+                <span className="rounded-full border border-[var(--line)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--ink-faint)]">
+                  {s.code}
+                </span>
+              </div>
+              <p className="mt-3 font-display text-lg text-[var(--ink)]">{s.label}</p>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
+                {s.description}
+              </p>
+              <button
+                type="button"
+                disabled={loading !== null}
+                onClick={() => void loadScenario(s)}
+                className="mt-4 w-full rounded-full bg-[var(--surface)] py-2.5 text-sm font-extrabold text-[var(--ink)] disabled:opacity-50"
+                style={loading === s.id ? { opacity: 0.6 } : undefined}
+              >
+                {loading === s.id ? "Loading…" : `Load ${s.id}`}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Part 04 — Titles scenarios */}
+        <p className="mt-8 font-display text-xl text-[var(--ink)]">Part 04 — Titles & Social</p>
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">Individual title unlocks, Bunch Bot announcements, and social reactions.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {T_SCENARIOS.map((s) => (
             <div
               key={s.id}
               className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5"

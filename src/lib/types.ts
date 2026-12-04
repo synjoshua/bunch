@@ -1,3 +1,49 @@
+// ── Title system ───────────────────────────────────────────────────────────
+
+export type TitleId =
+  | "protein-maxxer"
+  | "fiber-fanatic"
+  | "certified-foodie"
+  | "locked-in"
+  | "hype-man"
+  | "yapper"
+  | "comeback-kid"
+  | "clutch-player"
+  | "bunch-mvp"
+  | "kitchen-menace";
+
+export type TitleDef = {
+  id: TitleId;
+  name: string;
+  emoji: string;
+  description: string;
+  hint: string;
+  xpReward: number;
+};
+
+export const TITLES: Record<TitleId, TitleDef> = {
+  "protein-maxxer":   { id: "protein-maxxer",   name: "Protein Maxxer",   emoji: "💪", description: "Hit protein goal 3 days in a row",          hint: "Hit your protein goal 3 days running",       xpReward: 50 },
+  "fiber-fanatic":    { id: "fiber-fanatic",     name: "Fiber Fanatic",    emoji: "🥦", description: "Log 4 high-carb meals",                      hint: "Log 4 meals with 40g+ carbs",                xpReward: 40 },
+  "certified-foodie": { id: "certified-foodie",  name: "Certified Foodie", emoji: "🍽️", description: "Share 3 meals with your bunch",             hint: "Share 3 meals to the squad quest",            xpReward: 40 },
+  "locked-in":        { id: "locked-in",         name: "Locked In",        emoji: "🔒", description: "Hit protein goal 5 days in a row",          hint: "5 consecutive protein goal days",             xpReward: 75 },
+  "hype-man":         { id: "hype-man",          name: "Hype Man",         emoji: "🔥", description: "React to 8 squad posts",                    hint: "Drop 🔥 on 8 posts",                         xpReward: 30 },
+  "yapper":           { id: "yapper",            name: "Yapper",           emoji: "💬", description: "Send 15 chat messages",                     hint: "Chat 15 times in Bunch",                     xpReward: 30 },
+  "comeback-kid":     { id: "comeback-kid",      name: "Comeback Kid",     emoji: "🏃", description: "Log a meal after missing a day",            hint: "Come back after missing a day",              xpReward: 35 },
+  "clutch-player":    { id: "clutch-player",     name: "Clutch Player",    emoji: "⏰", description: "Log in the last 2 hours of competition",    hint: "Log a meal in the final 2 hours",            xpReward: 60 },
+  "bunch-mvp":        { id: "bunch-mvp",         name: "Bunch MVP",        emoji: "🏆", description: "Finish as top scorer in a competition",     hint: "Lead your bunch in a competition",           xpReward: 100 },
+  "kitchen-menace":   { id: "kitchen-menace",    name: "Kitchen Menace",   emoji: "🍳", description: "Log 5 meals total",                        hint: "Log 5 total meals",                          xpReward: 25 },
+};
+
+export const TITLE_THRESHOLDS = {
+  proteinMaxxer: 3,
+  lockedIn: 5,
+  fiberFanatic: 4,
+  certifiedFoodie: 3,
+  hypeMen: 8,
+  yapper: 15,
+  kitchenMenace: 5,
+} as const;
+
 // ── Rank system ────────────────────────────────────────────────────────────
 
 export type RankTier = "bronze" | "silver" | "gold" | "platinum" | "diamond" | "master";
@@ -170,6 +216,12 @@ export type ChatMessage = {
   flagReason?: string;
   /** False when meal is excluded from competitive scoring (flagged) */
   competitiveCredit?: boolean;
+  /** Marks special Bunch Bot announcement messages; value is e.g. "title-unlock" | "goal-reached" | "rank-up" | "mvp" */
+  announcementType?: string;
+  /** Emoji reactions: { "🔥": ["memberId1", ...], ... } */
+  reactions?: Record<string, string[]>;
+  /** Equipped title of message author at time of posting */
+  authorTitle?: TitleId | null;
 };
 
 export type Member = {
@@ -190,6 +242,30 @@ export type Member = {
   joinedAt: number;
   lastSeenAt: number;
   competitiveOptOut?: boolean;
+  /** Titles this member has unlocked */
+  unlockedTitles?: TitleId[];
+  /** Currently displayed title */
+  equippedTitle?: TitleId | null;
+  /** Personal XP (never affects competitive scoring) */
+  xp?: number;
+  /** Consecutive days of hitting protein goal */
+  consecutiveLogDays?: number;
+  /** True if member missed a day — used to unlock Comeback Kid */
+  hadInactiveDay?: boolean;
+  /** Total meals logged (all-time) */
+  totalMealsLogged?: number;
+  /** Meals logged with high carbs (40g+) */
+  highCarbMeals?: number;
+  /** Total reactions given to others */
+  reactionsGiven?: number;
+  /** Number of chat messages sent */
+  chatMessageCount?: number;
+  /** Number of meal ideas shared to squad */
+  sharedMealCount?: number;
+  /** Title IDs already announced to prevent duplicates */
+  titleAnnouncedIds?: string[];
+  /** Whether to show Bunch Bot announcements in chat */
+  announcementsEnabled?: boolean;
 };
 
 export type Squad = {
@@ -262,6 +338,8 @@ export type SquadView = {
     /** Capped 0–100 competitive contribution */
     individualScore: number;
     competitiveOptOut?: boolean;
+    equippedTitle?: TitleId | null;
+    unlockedTitles?: TitleId[];
   }>;
   weeklyGoalDays: number;
   weeklyGoalTarget: number;
@@ -293,6 +371,14 @@ export type SquadView = {
   integrityStatus?: "ok" | "under-review" | "disqualified";
   flaggedMemberCount?: number;
   flaggedMemberIds?: string[];
+  /** Titles unlocked by the viewing member */
+  myUnlockedTitles?: TitleId[];
+  /** Currently equipped title of the viewing member */
+  myEquippedTitle?: TitleId | null;
+  /** Personal XP of the viewing member */
+  myXp?: number;
+  /** Whether Bunch Bot announcements are enabled for the viewing member */
+  myAnnouncementsEnabled?: boolean;
 };
 
 export type LiveSquadCard = {

@@ -16,6 +16,8 @@ import {
   SQUAD_MAX,
   SQUAD_NAMES,
   SQUAD_SIZE,
+  TITLE_THRESHOLDS,
+  TITLES,
   initials,
   rankFromRp,
   type ChatMessage,
@@ -26,6 +28,7 @@ import {
   type Session,
   type Squad,
   type SquadView,
+  type TitleId,
   type VerificationAction,
 } from "./types";
 
@@ -252,12 +255,141 @@ function updateSquadIntegrityStatus(squad: Squad) {
   squad.integrityStatus = flagged.length > 0 ? "under-review" : "ok";
 }
 
+function awardXp(member: Member, amount: number) {
+  member.xp = (member.xp ?? 0) + amount;
+}
+
+function checkAndAwardTitles(
+  session: Session,
+  squad: Squad,
+  member: Member,
+  context: { justLoggedMeal?: boolean; justShared?: boolean; justSentChat?: boolean; justReacted?: boolean; isFlaggedMeal?: boolean },
+): TitleId[] {
+  const unlocked = member.unlockedTitles ?? [];
+  const newTitles: TitleId[] = [];
+
+  const tryUnlock = (id: TitleId) => {
+    if (!unlocked.includes(id)) {
+      unlocked.push(id);
+      newTitles.push(id);
+      awardXp(member, TITLES[id].xpReward);
+    }
+  };
+
+  if (context.justLoggedMeal && !context.isFlaggedMeal) {
+    const totalMeals = member.totalMealsLogged ?? 0;
+    if (totalMeals >= TITLE_THRESHOLDS.kitchenMenace) tryUnlock("kitchen-menace");
+
+    const consecutive = member.consecutiveLogDays ?? 0;
+    if (consecutive >= TITLE_THRESHOLDS.proteinMaxxer) tryUnlock("protein-maxxer");
+    if (consecutive >= TITLE_THRESHOLDS.lockedIn) tryUnlock("locked-in");
+
+    if ((member.highCarbMeals ?? 0) >= TITLE_THRESHOLDS.fiberFanatic) tryUnlock("fiber-fanatic");
+
+    if (member.hadInactiveDay) {
+      tryUnlock("comeback-kid");
+      member.hadInactiveDay = false;
+    }
+
+    if (session.competitionEndsAt) {
+      const timeLeft = session.competitionEndsAt - Date.now();
+      if (timeLeft > 0 && timeLeft <= 2 * 60 * 60 * 1000) {
+        tryUnlock("clutch-player");
+      }
+    }
+  }
+
+  if (context.justShared && !context.isFlaggedMeal) {
+    if ((member.sharedMealCount ?? 0) >= TITLE_THRESHOLDS.certifiedFoodie) tryUnlock("certified-foodie");
+  }
+
+  if (context.justSentChat) {
+    if ((member.chatMessageCount ?? 0) >= TITLE_THRESHOLDS.yapper) tryUnlock("yapper");
+  }
+
+  if (context.justReacted) {
+    if ((member.reactionsGiven ?? 0) >= TITLE_THRESHOLDS.hypeMen) tryUnlock("hype-man");
+  }
+
+  member.unlockedTitles = unlocked;
+
+  if (newTitles.length > 0) {
+    const announcementsOn = member.announcementsEnabled !== false;
+    for (const titleId of newTitles) {
+      const announcedKey = titleId;
+      if (!member.titleAnnouncedIds) member.titleAnnouncedIds = [];
+      if (announcementsOn && !member.titleAnnouncedIds.includes(announcedKey)) {
+        member.titleAnnouncedIds.push(announcedKey);
+        const def = TITLES[titleId];
+        pushMessage(squad, {
+          authorId: "system",
+          authorName: "Bunch Bot",
+          authorShort: "B",
+          authorColor: "#dfff83",
+          text: `${member.name} unlocked "${def.name}" ${def.emoji} — ${def.description}`,
+          kind: "system",
+          announcementType: "title-unlock",
+        });
+      }
+    }
+  }
+
+  return newTitles;
+}
+
+function announceGoalReached(session: Session, squad: Squad, member: Member) {
+  const today = new Date().toISOString().slice(0, 10);
+  const key = `goal-reached-${today}`;
+  if (!member.titleAnnouncedIds) member.titleAnnouncedIds = [];
+  if (member.announcementsEnabled === false) return;
+  if (member.titleAnnouncedIds.includes(key)) return;
+  member.titleAnnouncedIds.push(key);
+  pushMessage(squad, {
+    authorId: "system",
+    authorName: "Bunch Bot",
+    authorShort: "B",
+    authorColor: "#dfff83",
+    text: `${member.name} hit their daily protein goal! 💪 Keep the streak going.`,
+    kind: "system",
+    announcementType: "goal-reached",
+  });
+  void session;
+}
+
+function announceMvp(session: Session, squad: Squad) {
+  const eligibleMembers = squad.memberIds
+    .map((id) => session.members[id])
+    .filter((m): m is Member => Boolean(m && !m.isBot && !(squad.flaggedMemberIds ?? []).includes(m.id)));
+  if (eligibleMembers.length === 0) return;
+
+  eligibleMembers.sort((a, b) => individualScore(b) - individualScore(a));
+  const mvp = eligibleMembers[0];
+  if (!mvp) return;
+
+  const unlocked = mvp.unlockedTitles ?? [];
+  if (!unlocked.includes("bunch-mvp")) {
+    unlocked.push("bunch-mvp");
+    mvp.unlockedTitles = unlocked;
+    awardXp(mvp, TITLES["bunch-mvp"].xpReward);
+  }
+
+  pushMessage(squad, {
+    authorId: "system",
+    authorName: "Bunch Bot",
+    authorShort: "B",
+    authorColor: "#dfff83",
+    text: `${mvp.name} is the Bunch MVP this competition! 🏆 Top scorer with ${Math.round(individualScore(mvp))}%.`,
+    kind: "system",
+    announcementType: "mvp",
+  });
+}
+
 function pushMessage(
   squad: Squad,
   message: Omit<ChatMessage, "id" | "createdAt"> & { createdAt?: number },
 ) {
   const messages = ensureMessages(squad);
-  messages.push({
+  const entry: ChatMessage = {
     id: randomUUID(),
     createdAt: message.createdAt ?? Date.now(),
     authorId: message.authorId,
@@ -266,16 +398,20 @@ function pushMessage(
     authorColor: message.authorColor,
     text: message.text,
     kind: message.kind,
-    image: message.image,
-    mealTitle: message.mealTitle,
-    protein: message.protein,
-    carbs: message.carbs,
-    fat: message.fat,
-    calories: message.calories,
-    verificationState: message.verificationState,
-    flagReason: message.flagReason,
-    competitiveCredit: message.competitiveCredit,
-  });
+  };
+  if (message.image !== undefined) entry.image = message.image;
+  if (message.mealTitle !== undefined) entry.mealTitle = message.mealTitle;
+  if (message.protein !== undefined) entry.protein = message.protein;
+  if (message.carbs !== undefined) entry.carbs = message.carbs;
+  if (message.fat !== undefined) entry.fat = message.fat;
+  if (message.calories !== undefined) entry.calories = message.calories;
+  if (message.verificationState !== undefined) entry.verificationState = message.verificationState;
+  if (message.flagReason !== undefined) entry.flagReason = message.flagReason;
+  if (message.competitiveCredit !== undefined) entry.competitiveCredit = message.competitiveCredit;
+  if (message.announcementType !== undefined) entry.announcementType = message.announcementType;
+  if (message.reactions !== undefined) entry.reactions = message.reactions;
+  if (message.authorTitle !== undefined) entry.authorTitle = message.authorTitle;
+  messages.push(entry);
   if (messages.length > 80) {
     squad.messages = messages.slice(-80);
   }
@@ -392,6 +528,8 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     goalDayComplete: m.goalDayComplete,
     individualScore: Math.round(individualScore(m)),
     competitiveOptOut: m.competitiveOptOut,
+    equippedTitle: m.equippedTitle ?? null,
+    unlockedTitles: m.unlockedTitles ?? [],
   }));
 
   const humans = members.filter((m) => !m.isBot);
@@ -433,6 +571,10 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     integrityStatus: squad.integrityStatus ?? "ok",
     flaggedMemberCount: (squad.flaggedMemberIds ?? []).length,
     flaggedMemberIds: squad.flaggedMemberIds ?? [],
+    myUnlockedTitles: session.members[youId]?.unlockedTitles ?? [],
+    myEquippedTitle: session.members[youId]?.equippedTitle ?? null,
+    myXp: session.members[youId]?.xp ?? 0,
+    myAnnouncementsEnabled: session.members[youId]?.announcementsEnabled !== false,
   };
 }
 
@@ -513,7 +655,12 @@ export function logMeal(input: {
     member.proteinTarget + 40,
     member.personalProtein + protein,
   );
+  const wasFirstLogToday = !member.mealLogged;
   member.mealLogged = true;
+
+  if (wasFirstLogToday) {
+    member.totalMealsLogged = (member.totalMealsLogged ?? 0) + 1;
+  }
 
   // Every logged plate moves table progress (demo-visible feedback)
   bumpTableProgress(squad, session, 1);
@@ -526,6 +673,9 @@ export function logMeal(input: {
       member.goalDaysPlanned,
       member.goalDaysDone + 1,
     );
+    if (wasFirstLogToday) {
+      member.consecutiveLogDays = (member.consecutiveLogDays ?? 0) + 1;
+    }
   }
 
   const mealTitle = input.mealName.trim() || "My plate";
@@ -542,6 +692,10 @@ export function logMeal(input: {
     0,
     Math.min(1500, Math.round(input.calories ?? protein * 4 + carbs * 4 + fat * 9)),
   );
+
+  if (carbs >= 40) {
+    member.highCarbMeals = (member.highCarbMeals ?? 0) + 1;
+  }
 
   // ── Integrity checks ──────────────────────────────────────────────────────
   const macroFlag = checkMacroDiscrepancy(protein, carbs, fat, calories);
@@ -576,6 +730,8 @@ export function logMeal(input: {
     verificationState: isFlagged ? "flagged" : "pending",
     flagReason,
     competitiveCredit: !isFlagged,
+    reactions: {},
+    authorTitle: member.equippedTitle ?? null,
   });
 
   if (isFlagged) {
@@ -598,6 +754,7 @@ export function logMeal(input: {
   if (input.shareToQuest && !member.sharedQuestToday) {
     member.sharedQuestToday = true;
     justShared = true;
+    member.sharedMealCount = (member.sharedMealCount ?? 0) + 1;
     const idea: MealIdea = {
       id: randomUUID(),
       authorId: member.id,
@@ -627,6 +784,16 @@ export function logMeal(input: {
   }
 
   applyTeamProgressBoost(squad, session, { justCompletedGoal, justShared });
+
+  if (justCompletedGoal) {
+    announceGoalReached(session, squad, member);
+  }
+
+  checkAndAwardTitles(session, squad, member, {
+    justLoggedMeal: wasFirstLogToday,
+    justShared,
+    isFlaggedMeal: isFlagged,
+  });
 
   touch(session);
   return getMemberState(session.code, member.id);
@@ -913,6 +1080,8 @@ export function postChat(input: {
   const text = input.text.trim().slice(0, 280);
   if (text.length < 1) throw new Error("Message can’t be empty.");
 
+  member.chatMessageCount = (member.chatMessageCount ?? 0) + 1;
+
   pushMessage(squad, {
     authorId: member.id,
     authorName: member.name,
@@ -920,8 +1089,13 @@ export function postChat(input: {
     authorColor: member.color,
     text,
     kind: "chat",
+    reactions: {},
+    authorTitle: member.equippedTitle ?? null,
   });
   member.lastSeenAt = Date.now();
+
+  checkAndAwardTitles(session, squad, member, { justSentChat: true });
+
   touch(session);
   return getMemberState(session.code, member.id);
 }
@@ -962,6 +1136,10 @@ export function advanceWeek(sessionCode: string, memberId: string) {
   for (const id of squad.memberIds) {
     const m = session.members[id];
     if (!m) continue;
+    if (!m.mealLogged && !m.isBot) {
+      m.hadInactiveDay = true;
+      m.consecutiveLogDays = 0;
+    }
     m.personalProtein = m.isBot ? m.proteinTarget : 40;
     m.goalDayComplete = m.isBot;
     m.mealLogged = m.isBot;
@@ -1120,6 +1298,8 @@ export function finalizeCompetition(sessionCode: string) {
         : `Competition over — ${placement} of ${total}. ${rpDelta >= 0 ? "+" : ""}${rpDelta} RP.`,
       kind: "system",
     });
+
+    announceMvp(session, squad);
   });
 
   disqualifiedSquads.forEach((squad) => {
@@ -1248,6 +1428,72 @@ export function applyVerificationAction(input: {
 
   touch(session);
   return { ok: true };
+}
+
+export function equipTitle(input: {
+  sessionCode: string;
+  memberId: string;
+  titleId: TitleId | null;
+}) {
+  const session = ensureSession(input.sessionCode);
+  const member = session.members[input.memberId];
+  if (!member || !member.squadId) throw new Error("Member not found.");
+
+  if (input.titleId !== null) {
+    const unlocked = member.unlockedTitles ?? [];
+    if (!unlocked.includes(input.titleId)) throw new Error("Title not unlocked.");
+  }
+  member.equippedTitle = input.titleId;
+  touch(session);
+  return getMemberState(session.code, member.id);
+}
+
+export function setAnnouncementsEnabled(input: {
+  sessionCode: string;
+  memberId: string;
+  enabled: boolean;
+}) {
+  const session = ensureSession(input.sessionCode);
+  const member = session.members[input.memberId];
+  if (!member) throw new Error("Member not found.");
+  member.announcementsEnabled = input.enabled;
+  touch(session);
+  return getMemberState(session.code, member.id);
+}
+
+export function reactToPost(input: {
+  sessionCode: string;
+  memberId: string;
+  postId: string;
+  emoji: string;
+}) {
+  const session = ensureSession(input.sessionCode);
+  const member = session.members[input.memberId];
+  if (!member || !member.squadId) throw new Error("Member not found.");
+  const squad = session.squads[member.squadId];
+  if (!squad) throw new Error("Bunch not found.");
+
+  const ALLOWED_EMOJIS = ["🔥", "👏", "😮", "❤️"];
+  if (!ALLOWED_EMOJIS.includes(input.emoji)) throw new Error("Invalid emoji.");
+
+  const messages = ensureMessages(squad);
+  const msg = messages.find((m) => m.id === input.postId);
+  if (!msg) throw new Error("Post not found.");
+
+  if (!msg.reactions) msg.reactions = {};
+  const reactors = msg.reactions[input.emoji] ?? [];
+  const alreadyReacted = reactors.includes(input.memberId);
+
+  if (alreadyReacted) {
+    msg.reactions[input.emoji] = reactors.filter((id) => id !== input.memberId);
+  } else {
+    msg.reactions[input.emoji] = [...reactors, input.memberId];
+    member.reactionsGiven = (member.reactionsGiven ?? 0) + 1;
+    checkAndAwardTitles(session, squad, member, { justReacted: true });
+  }
+
+  touch(session);
+  return getMemberState(session.code, member.id);
 }
 
 // ─── Scenario Seeding ──────────────────────────────────────────────────────
@@ -1786,6 +2032,124 @@ function seedScenarioPE(session: Session): ScenarioResult {
   };
 }
 
+/** PF — Titles demo: active bunch with several titles already unlocked. */
+function seedScenarioPF(session: Session): ScenarioResult {
+  const squad = createSquad(session);
+  squad.name = "Title Trackers";
+  squad.rankRp = 550;
+  squad.open = true;
+
+  const pfBots = [
+    { name: "Maya",   protein: 128, goalDone: true,  shared: true,  goalDaysDone: 4 },
+    { name: "Leo",    protein: 115, goalDone: false, shared: true,  goalDaysDone: 3 },
+    { name: "Harper", protein: 95,  goalDone: false, shared: false, goalDaysDone: 2 },
+  ];
+  pfBots.forEach((b, i) => {
+    const bot = addDemoBot(session, squad, b.name, { ...b, colorIdx: i + 1 });
+    bot.unlockedTitles = i === 0
+      ? ["kitchen-menace", "certified-foodie", "protein-maxxer"]
+      : i === 1
+        ? ["kitchen-menace", "yapper"]
+        : ["comeback-kid"];
+    bot.equippedTitle = bot.unlockedTitles[0] ?? null;
+    bot.consecutiveLogDays = i === 0 ? 5 : 2;
+    bot.chatMessageCount = i === 1 ? 20 : 5;
+    bot.totalMealsLogged = i === 0 ? 7 : 4;
+    bot.sharedMealCount = i === 0 ? 4 : i === 1 ? 2 : 0;
+    bot.xp = bot.unlockedTitles.reduce((acc, t) => acc + TITLES[t].xpReward, 0);
+  });
+
+  SAMPLE_MEALS.slice(0, 2).forEach((meal, i) => {
+    const bot = session.members[squad.memberIds[i]];
+    if (!bot) return;
+    pushMessage(squad, {
+      authorId: bot.id, authorName: bot.name, authorShort: bot.short, authorColor: bot.color,
+      text: `Logged ${meal.name} · +${meal.protein}g protein`,
+      kind: "meal", image: meal.image, mealTitle: meal.name, protein: meal.protein,
+      reactions: { "🔥": [squad.memberIds[1 - i]].filter(Boolean) as string[] },
+      authorTitle: (session.members[squad.memberIds[i]]?.equippedTitle) ?? null,
+      createdAt: Date.now() - (i + 1) * 600_000,
+    });
+  });
+
+  pushMessage(squad, {
+    authorId: "system",
+    authorName: "Bunch Bot",
+    authorShort: "B",
+    authorColor: "#dfff83",
+    text: `Maya unlocked "Protein Maxxer" 💪 — Hit protein goal 3 days in a row`,
+    kind: "system",
+    announcementType: "title-unlock",
+  });
+
+  session.demoStarted = true;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.competitionEndsAt = Date.now() + 2 * 24 * 60 * 60 * 1000;
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "PF",
+    instructions: `Participants join code "${session.code}". Bot teammates have pre-unlocked titles. Join and log a meal to unlock your first title. Check the Profile screen to see titles and XP.`,
+  };
+}
+
+/** PG — Comeback Kid: member had an inactive day, ready to earn the title on next log. */
+function seedScenarioPG(session: Session): ScenarioResult {
+  const squad = createSquad(session);
+  squad.name = "Comeback Crew";
+  squad.rankRp = 400;
+  squad.open = true;
+
+  const pgBots = [
+    { name: "Morgan", protein: 120, goalDone: true,  shared: true,  goalDaysDone: 3 },
+    { name: "Skyler", protein: 80,  goalDone: false, shared: false, goalDaysDone: 2 },
+  ];
+  pgBots.forEach((b, i) => addDemoBot(session, squad, b.name, { ...b, colorIdx: i + 1 }));
+
+  pushMessage(squad, {
+    authorId: "system",
+    authorName: "Bunch Bot",
+    authorShort: "B",
+    authorColor: "#dfff83",
+    text: "You missed yesterday — come back and log today to earn Comeback Kid 🏃",
+    kind: "system",
+    announcementType: "goal-reached",
+  });
+
+  const morgan = session.members[squad.memberIds[0]];
+  if (morgan) {
+    pushMessage(squad, {
+      authorId: morgan.id, authorName: morgan.name, authorShort: morgan.short, authorColor: morgan.color,
+      text: "Still here — where'd everyone go?",
+      kind: "chat",
+      createdAt: Date.now() - 180_000,
+    });
+  }
+
+  session.demoStarted = true;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.competitionEndsAt = Date.now() + 3 * 24 * 60 * 60 * 1000;
+  touch(session);
+
+  // Participant will have hadInactiveDay set after joining and "advancing week"
+  // For the demo, we set it on existing members
+  const allMembers = Object.values(session.members).filter(m => !m.isBot);
+  for (const m of allMembers) {
+    m.hadInactiveDay = true;
+  }
+  touch(session);
+
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "PG",
+    instructions: `Participants join code "${session.code}". The Bunch Bot will mark you as having missed a day. Log a meal to earn the Comeback Kid 🏃 title.`,
+  };
+}
+
 export function seedScenario(scenarioId: string, sessionCode: string): ScenarioResult {
   resetSession(sessionCode);
   const store = loadStore();
@@ -1805,6 +2169,8 @@ export function seedScenario(scenarioId: string, sessionCode: string): ScenarioR
     case "PC": return seedScenarioPC(session);
     case "PD": return seedScenarioPD(session);
     case "PE": return seedScenarioPE(session);
+    case "PF": return seedScenarioPF(session);
+    case "PG": return seedScenarioPG(session);
     default:
       touch(session);
       return {

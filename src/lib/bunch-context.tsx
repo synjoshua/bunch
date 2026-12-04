@@ -18,6 +18,7 @@ import {
   type FullRank,
   type Member,
   type SquadView,
+  type TitleId,
 } from "./types";
 
 export type Screen =
@@ -69,6 +70,9 @@ type BunchState = {
   redeemGift: () => Promise<void>;
   leaveSession: () => void;
   refresh: () => Promise<void>;
+  equipTitle: (titleId: TitleId | null) => Promise<void>;
+  reactToPost: (postId: string, emoji: string) => Promise<void>;
+  setAnnouncementsEnabled: (enabled: boolean) => Promise<void>;
 };
 
 const STORAGE_KEY = "bunch-demo-identity";
@@ -363,6 +367,60 @@ export function BunchProvider({ children }: { children: ReactNode }) {
     setError(null);
   }, []);
 
+  const equipTitle = useCallback(
+    async (titleId: TitleId | null) => {
+      if (!memberId) return;
+      try {
+        const res = await fetch("/api/title", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "equip", sessionCode, memberId, titleId }),
+        });
+        const data = await parseJson(res);
+        applyState(data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not equip title");
+      }
+    },
+    [applyState, memberId, sessionCode],
+  );
+
+  const reactToPost = useCallback(
+    async (postId: string, emoji: string) => {
+      if (!memberId) return;
+      try {
+        const res = await fetch("/api/react", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionCode, memberId, postId, emoji }),
+        });
+        const data = await parseJson(res);
+        applyState(data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not react");
+      }
+    },
+    [applyState, memberId, sessionCode],
+  );
+
+  const setAnnouncementsEnabled = useCallback(
+    async (enabled: boolean) => {
+      if (!memberId) return;
+      try {
+        const res = await fetch("/api/title", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "announcements", sessionCode, memberId, enabled }),
+        });
+        const data = await parseJson(res);
+        applyState(data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not update setting");
+      }
+    },
+    [applyState, memberId, sessionCode],
+  );
+
   const value = useMemo(
     () => ({
       screen,
@@ -386,6 +444,9 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       redeemGift,
       leaveSession,
       refresh,
+      equipTitle,
+      reactToPost,
+      setAnnouncementsEnabled,
     }),
     [
       screen,
@@ -409,6 +470,9 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       redeemGift,
       leaveSession,
       refresh,
+      equipTitle,
+      reactToPost,
+      setAnnouncementsEnabled,
     ],
   );
 
