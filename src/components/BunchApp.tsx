@@ -233,16 +233,17 @@ function QuestToast() {
       <div
         className="flex items-center gap-2.5 rounded-2xl px-4 py-3"
         style={{
-          background: "var(--lime)",
-          boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
+          background: "var(--surface)",
+          border: "1.5px solid var(--lime)",
+          boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
         }}
       >
-        <CheckCircle className="h-4 w-4 shrink-0 text-[var(--ink-on-bright)]" />
+        <CheckCircle className="h-4 w-4 shrink-0 text-[var(--lime)]" />
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--ink-on-bright)]/70">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--lime)]">
             Quest completed
           </p>
-          <p className="truncate text-sm font-bold text-[var(--ink-on-bright)]">
+          <p className="truncate text-sm font-bold text-[var(--ink)]">
             {toastText}
           </p>
         </div>
