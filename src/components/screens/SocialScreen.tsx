@@ -1,15 +1,15 @@
 "use client";
 
-import { Avatar, Button, ProgressBar } from "@/components/ui";
+import { Avatar, Button } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import { TITLES, type ChatMessage, type Member } from "@/lib/types";
 import {
   AlertTriangle,
   Camera,
+  Globe,
   Heart,
-  MessageCircle,
   Send,
-  Sparkles,
+  Users,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -32,6 +32,14 @@ const REACTION_EMOJIS = ["🔥", "👏", "😮", "❤️"];
 // Persist scroll positions across nav changes
 let feedScrollY = 0;
 let chatScrollY = 0;
+
+function formatMsgTime(ts: number): string {
+  const diff = Date.now() - ts;
+  if (diff < 60_000) return "just now";
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
+  return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
 
 // ── Feed post card ──────────────────────────────────────────────────────────
 
@@ -99,6 +107,7 @@ function FeedPost({
               {msg.mealTitle || "Meal"}
             </p>
           </div>
+          <span className="shrink-0 text-[10px] text-[var(--ink-faint)]">{formatMsgTime(msg.createdAt)}</span>
         </div>
         {(msg.protein ?? 0) > 0 && (
           <p className="mt-1 text-xs font-semibold text-[var(--lime)]">
@@ -152,8 +161,14 @@ function ChatBubble({
     return (
       <div className="mx-auto max-w-[94%] rounded-[18px] border border-[var(--lime)]/25 bg-[var(--lime)]/8 px-3.5 py-2.5">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--lime)]" />
+          <div
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold text-[var(--ink-on-bright)]"
+            style={{ background: "var(--lime)" }}
+          >
+            BB
+          </div>
           <p className="text-xs font-semibold text-[var(--lime)]">Bunch Bot</p>
+          <span className="ml-auto text-[10px] text-[var(--ink-faint)]">{formatMsgTime(msg.createdAt)}</span>
         </div>
         <p className="mt-1 text-xs text-[var(--ink)]">{msg.text}</p>
       </div>
@@ -162,9 +177,9 @@ function ChatBubble({
 
   if (msg.kind === "system") {
     return (
-      <div className="mx-auto max-w-[92%] rounded-full bg-[var(--leaf-soft)] px-3 py-1.5 text-center text-[11px] font-medium text-[var(--leaf-deep)]">
+      <p className="mx-auto max-w-[88%] text-center text-[10px] text-[var(--ink-faint)]">
         {msg.text}
-      </div>
+      </p>
     );
   }
 
@@ -192,14 +207,17 @@ function ChatBubble({
             />
           )}
           <div className="px-3 py-2.5">
-            <p className="text-[11px] font-bold text-[var(--peach)]">
-              {mine ? "You" : msg.authorName} · plated
-              {msg.authorTitle && (
-                <span className="ml-1.5 font-normal text-[var(--lime)]">
-                  {TITLES[msg.authorTitle].emoji} {TITLES[msg.authorTitle].name}
-                </span>
-              )}
-            </p>
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-[11px] font-bold text-[var(--peach)]">
+                {mine ? "You" : msg.authorName} · plated
+                {msg.authorTitle && (
+                  <span className="ml-1.5 font-normal text-[var(--lime)]">
+                    {TITLES[msg.authorTitle].emoji} {TITLES[msg.authorTitle].name}
+                  </span>
+                )}
+              </p>
+              <span className="shrink-0 text-[10px] text-[var(--ink-faint)]">{formatMsgTime(msg.createdAt)}</span>
+            </div>
             <p className="mt-0.5 font-display text-base text-[var(--ink)]">
               {msg.mealTitle || "Meal"}
             </p>
@@ -263,6 +281,9 @@ function ChatBubble({
           )}
           <p className="text-sm leading-snug">{msg.text}</p>
         </div>
+        <div className={`mt-0.5 flex items-center gap-1 ${mine ? "justify-end" : "justify-start"}`}>
+          <span className="text-[10px] text-[var(--ink-faint)]">{formatMsgTime(msg.createdAt)}</span>
+        </div>
         <div className={`mt-1 flex gap-1 ${mine ? "justify-end" : "justify-start"}`}>
           {REACTION_EMOJIS.map((emoji) => {
             const reactors = msg.reactions?.[emoji] ?? [];
@@ -309,8 +330,10 @@ export function SocialScreen() {
 
   const [chatSubTab, setChatSubTab] = useState<"bunch" | "global">("bunch");
   const [draft, setDraft] = useState("");
-  // Track last-seen message count for unread badge on Chat tab
-  const [lastSeenCount, setLastSeenCount] = useState(squad?.messages.length ?? 0);
+
+  // Per-channel unread tracking
+  const [bunchLastSeenCount, setBunchLastSeenCount] = useState(squad?.messages.length ?? 0);
+  const [globalLastSeenCount, setGlobalLastSeenCount] = useState(globalMessages.length);
 
   const feedScrollRef = useRef<HTMLDivElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
@@ -322,7 +345,6 @@ export function SocialScreen() {
       feedScrollRef.current.scrollTop = feedScrollY;
     } else if (socialTab === "chat" && chatScrollRef.current) {
       chatScrollRef.current.scrollTop = chatScrollY;
-      setLastSeenCount(squad?.messages.length ?? 0);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socialTab]);
@@ -348,23 +370,33 @@ export function SocialScreen() {
   const mealPosts = [...(squad?.messages ?? [])]
     .filter((m) => m.kind === "meal" && m.image)
     .reverse();
-  const chatMessages = chatSubTab === "global"
-    ? globalMessages
-    : (squad?.messages ?? []);
 
-  const unreadCount = Math.max(0, (squad?.messages.length ?? 0) - lastSeenCount);
+  const giftCode = squad?.giftCode ?? null;
+  const rawChatMessages = chatSubTab === "global" ? globalMessages : (squad?.messages ?? []);
+  const chatMessages = giftCode
+    ? rawChatMessages.filter((msg) => !msg.text?.includes(giftCode))
+    : rawChatMessages;
 
-  const weekPct = Math.round(
-    ((squad?.weeklyGoalDays ?? 0) / Math.max(1, squad?.weeklyGoalTarget ?? 1)) * 100,
-  );
-  const checkedIn = people.filter((m) => m.checkedInToday).length;
+  const bunchUnreadCount = Math.max(0, (squad?.messages.length ?? 0) - bunchLastSeenCount);
+  const globalUnreadCount = Math.max(0, globalMessages.length - globalLastSeenCount);
+  const totalUnread = bunchUnreadCount + globalUnreadCount;
+
   const totalInSession = sessionStats?.humanCount ?? people.length;
 
   const switchTab = (t: "feed" | "chat") => {
     if (feedScrollRef.current) feedScrollY = feedScrollRef.current.scrollTop;
     if (chatScrollRef.current) chatScrollY = chatScrollRef.current.scrollTop;
     setSocialTab(t);
-    if (t === "chat") setLastSeenCount(squad?.messages.length ?? 0);
+    if (t === "chat") {
+      if (chatSubTab === "bunch") setBunchLastSeenCount(squad?.messages.length ?? 0);
+      else setGlobalLastSeenCount(globalMessages.length);
+    }
+  };
+
+  const switchSubTab = (t: "bunch" | "global") => {
+    setChatSubTab(t);
+    if (t === "bunch") setBunchLastSeenCount(squad?.messages.length ?? 0);
+    else setGlobalLastSeenCount(globalMessages.length);
   };
 
   const onSend = async (text?: string) => {
@@ -389,7 +421,7 @@ export function SocialScreen() {
           <div className="min-w-0 flex-1">
             <p className="font-display text-xl leading-none text-[var(--ink)]">Social</p>
             <p className="mt-0.5 truncate text-[11px] text-[var(--ink-muted)]">
-              {squad?.name ?? "Your bunch"} · {people.length} teammates
+              {squad?.name ?? "Your bunch"} · {people.length === 1 ? "1 teammate" : `${people.length} teammates`}
             </p>
           </div>
           <div className="flex -space-x-2">
@@ -406,9 +438,10 @@ export function SocialScreen() {
             onClick={() => switchTab("feed")}
             className={`flex-1 rounded-[14px] py-2 text-xs font-bold transition-colors ${
               socialTab === "feed"
-                ? "bg-[var(--card)] text-[var(--ink)] shadow-sm"
+                ? "text-[var(--ink-on-bright)]"
                 : "text-[var(--ink-faint)]"
             }`}
+            style={socialTab === "feed" ? { background: "var(--lime)" } : {}}
           >
             Feed
           </button>
@@ -417,14 +450,15 @@ export function SocialScreen() {
             onClick={() => switchTab("chat")}
             className={`relative flex-1 rounded-[14px] py-2 text-xs font-bold transition-colors ${
               socialTab === "chat"
-                ? "bg-[var(--card)] text-[var(--ink)] shadow-sm"
+                ? "text-[var(--ink-on-bright)]"
                 : "text-[var(--ink-faint)]"
             }`}
+            style={socialTab === "chat" ? { background: "var(--lime)" } : {}}
           >
             Chat
-            {unreadCount > 0 && socialTab !== "chat" && (
+            {totalUnread > 0 && socialTab !== "chat" && (
               <span className="absolute right-3 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--peach)] text-[9px] font-bold text-white">
-                {unreadCount > 9 ? "9+" : unreadCount}
+                {totalUnread > 9 ? "9+" : totalUnread}
               </span>
             )}
           </button>
@@ -469,57 +503,58 @@ export function SocialScreen() {
       {/* ── CHAT TAB ────────────────────────────────────────────── */}
       {socialTab === "chat" && (
         <>
-          {/* Bunch/Global inner tab + stats bar */}
-          <div className="shrink-0 border-b border-white/5 px-4 pb-3 pt-2">
-            <div className="flex gap-1 rounded-[16px] border border-[var(--line)] bg-[var(--surface)] p-1">
+          {/* My Bunch / Global underlined tabs */}
+          <div className="shrink-0 border-b border-white/5 px-4 pb-0 pt-3">
+            <div className="flex gap-5">
               <button
                 type="button"
-                onClick={() => setChatSubTab("bunch")}
+                onClick={() => switchSubTab("bunch")}
                 disabled={!squad}
-                className={`flex-1 rounded-[12px] py-1.5 text-xs font-bold transition-colors disabled:opacity-30 ${
-                  chatSubTab === "bunch"
-                    ? "bg-[var(--card)] text-[var(--ink)] shadow-sm"
-                    : "text-[var(--ink-faint)]"
+                className={`relative flex items-center gap-1.5 pb-2.5 text-xs font-bold transition-colors disabled:opacity-30 ${
+                  chatSubTab === "bunch" ? "text-[var(--ink)]" : "text-[var(--ink-faint)]"
                 }`}
               >
-                {squad?.name ?? "Bunch"}
+                <Users className="h-3.5 w-3.5" />
+                My Bunch
+                {bunchUnreadCount > 0 && chatSubTab !== "bunch" && (
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[var(--peach)] text-[9px] font-bold text-white">
+                    {bunchUnreadCount > 9 ? "9+" : bunchUnreadCount}
+                  </span>
+                )}
+                {chatSubTab === "bunch" && (
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full" style={{ background: "var(--lime)" }} />
+                )}
               </button>
               <button
                 type="button"
-                onClick={() => setChatSubTab("global")}
-                className={`flex-1 rounded-[12px] py-1.5 text-xs font-bold transition-colors ${
-                  chatSubTab === "global"
-                    ? "bg-[var(--ralli)] text-white shadow-sm"
-                    : "text-[var(--ink-faint)]"
+                onClick={() => switchSubTab("global")}
+                className={`relative flex items-center gap-1.5 pb-2.5 text-xs font-bold transition-colors ${
+                  chatSubTab === "global" ? "text-[var(--ink)]" : "text-[var(--ink-faint)]"
                 }`}
               >
+                <Globe className="h-3.5 w-3.5" />
                 Global
+                {globalUnreadCount > 0 && chatSubTab !== "global" && (
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[var(--peach)] text-[9px] font-bold text-white">
+                    {globalUnreadCount > 9 ? "9+" : globalUnreadCount}
+                  </span>
+                )}
+                {chatSubTab === "global" && (
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full" style={{ background: "var(--lime)" }} />
+                )}
               </button>
             </div>
+          </div>
 
-            {chatSubTab === "bunch" && squad && (
-              <div className="mt-2 rounded-[16px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11px] font-bold text-[var(--lime)]">Shared weekly goal</p>
-                  <p className="text-xs font-bold text-[var(--ink)]">
-                    {squad.weeklyGoalDays}/{squad.weeklyGoalTarget} · {weekPct}%
-                  </p>
-                </div>
-                <ProgressBar
-                  className="mt-1.5 h-2"
-                  value={squad.weeklyGoalDays}
-                  max={Math.max(1, squad.weeklyGoalTarget)}
-                  striped
-                />
-                <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-                  {checkedIn}/{people.length} checked in · {squad.mealIdeas.length}/{squad.questTarget} shared
-                </p>
-              </div>
-            )}
-
-            {chatSubTab === "global" && (
-              <p className="mt-2 text-[11px] text-[var(--ink-muted)]">
-                Everyone · {totalInSession} in session
+          {/* Channel context line */}
+          <div className="shrink-0 px-4 py-1.5">
+            {chatSubTab === "bunch" ? (
+              <p className="text-[11px] text-[var(--ink-faint)]">
+                {squad?.name ?? "Your bunch"} · {people.length === 1 ? "1 teammate" : `${people.length} teammates`}
+              </p>
+            ) : (
+              <p className="text-[11px] text-[var(--ink-faint)]">
+                Everyone in session · {totalInSession} participant{totalInSession === 1 ? "" : "s"}
               </p>
             )}
           </div>
@@ -540,6 +575,18 @@ export function SocialScreen() {
                     ? "Talk with everyone in the session — across all bunches."
                     : "Tap a quick message below or type your own."}
                 </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(chatSubTab === "global" ? QUICK_GLOBAL : QUICK_BUNCH).map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => void onSend(q)}
+                      className="rounded-full border border-[var(--card-border)] bg-[var(--surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--ink)]"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               chatMessages.map((msg) => (
@@ -550,19 +597,7 @@ export function SocialScreen() {
           </div>
 
           {/* Composer */}
-          <div className="shrink-0 px-3 pb-[6.25rem] pt-2">
-            <div className="mb-2 flex gap-2 overflow-x-auto pb-0.5">
-              {(chatSubTab === "global" ? QUICK_GLOBAL : QUICK_BUNCH).map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => void onSend(q)}
-                  className="shrink-0 rounded-full border border-[var(--card-border)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-semibold text-[var(--ink)]"
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
+          <div className="shrink-0 px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-2">
             <div className="flex items-center gap-2">
               <input
                 value={draft}

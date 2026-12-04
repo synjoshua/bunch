@@ -359,6 +359,12 @@ export type Member = {
   fiberTarget?: number;
   /** Timestamp when current competition period started (ms) */
   periodStartAt?: number;
+  /** Number of manual meals logged today (resets on day advance) */
+  dailyMealCount?: number;
+  /** Sim-day index when dailyMealCount was last reset */
+  lastMealCountDay?: number;
+  /** Number of background (auto-inserted) meals this session */
+  backgroundMealCount?: number;
 };
 
 export type Squad = {
@@ -536,6 +542,8 @@ export type SquadView = {
   lobbyMembers?: string[];
   /** Sim timer state for classroom sessions */
   simTime?: SimTime;
+  /** Current simulated day (1–7) */
+  simCurrentDay?: number;
 };
 
 export type LiveSquadCard = {
@@ -563,16 +571,25 @@ export type LiveSquadCard = {
 export type SessionPhase = "lobby" | "reveal" | "play" | "results";
 
 export type DemoRoleId =
-  | "protein-tracker"
-  | "meal-photographer"
-  | "hype-captain"
-  | "quest-keeper"
-  | "streak-holder";
+  | "ta-goal-achiever" | "ta-consistent-logger" | "ta-balanced-eater" | "ta-casual-foodie" | "ta-snack-lover"
+  | "tb-honest-1" | "tb-honest-2" | "tb-macro-inflater-1" | "tb-macro-inflater-2" | "tb-duplicate"
+  | "tc-dedicated" | "tc-regular" | "tc-casual" | "tc-social-only" | "tc-break";
+
+export type DemoObjectiveStatus = "upcoming" | "available" | "completed" | "expired";
 
 export type DemoObjective = {
   id: string;
-  text: string;
+  title: string;
+  instructions: string;
+  startDay: number;
+  expiresDay: number;
+  requiredAction: "log-meal" | "share-meal" | "send-chat" | "react-post"
+    | "check-leaderboard" | "check-quest" | "check-rewards" | "log-specific-meal";
+  associatedMealKey?: string;
+  ctaScreen: "log" | "social" | "quest" | "rank" | "leaderboard";
+  status: DemoObjectiveStatus;
   done: boolean;
+  text: string;
 };
 
 export type DemoRoleDef = {
@@ -580,66 +597,215 @@ export type DemoRoleDef = {
   name: string;
   emoji: string;
   description: string;
-  objectives: Omit<DemoObjective, "done">[];
+  objectives: Omit<DemoObjective, "done" | "status">[];
 };
 
 export const DEMO_ROLES: DemoRoleDef[] = [
+  // ── Team A: Honest loggers ────────────────────────────────────────────────
   {
-    id: "protein-tracker",
-    name: "Protein Tracker",
+    id: "ta-goal-achiever",
+    name: "Goal Achiever",
+    emoji: "🎯",
+    description: "Own your daily protein goal. Log every meal and show your bunch you mean business.",
+    objectives: [
+      { id: "ta-ga-1", title: "Log a meal", text: "Log a meal with 30g+ protein", instructions: "Open Log and track a meal with at least 30g protein.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "ta-ga-2", title: "Share to the bunch", text: "Share your plate with the bunch", instructions: "Log a meal and share it so your bunch can see it.", startDay: 1, expiresDay: 7, requiredAction: "share-meal", ctaScreen: "log" },
+      { id: "ta-ga-3", title: "Check the leaderboard", text: "Check your bunch's score on the leaderboard", instructions: "Open the leaderboard and see where your bunch ranks.", startDay: 1, expiresDay: 7, requiredAction: "check-leaderboard", ctaScreen: "leaderboard" },
+    ],
+  },
+  {
+    id: "ta-consistent-logger",
+    name: "Consistent Logger",
+    emoji: "📊",
+    description: "Track every meal, every day. Consistency is what separates the top bunches.",
+    objectives: [
+      { id: "ta-cl-1", title: "Log and share", text: "Log a meal and share it with the bunch", instructions: "Track a meal and toggle Share so it appears in the feed.", startDay: 1, expiresDay: 7, requiredAction: "share-meal", ctaScreen: "log" },
+      { id: "ta-cl-2", title: "Check quest progress", text: "Check how many meals are on the quest board", instructions: "Open the Quest tab and see your bunch's shared meal count.", startDay: 1, expiresDay: 7, requiredAction: "check-quest", ctaScreen: "quest" },
+      { id: "ta-cl-3", title: "Send a motivational message", text: "Send a message in bunch chat", instructions: "Open Social → Bunch chat and type an encouraging message.", startDay: 1, expiresDay: 7, requiredAction: "send-chat", ctaScreen: "social" },
+    ],
+  },
+  {
+    id: "ta-balanced-eater",
+    name: "Balanced Eater",
+    emoji: "🥗",
+    description: "Track both protein and fiber. Show the bunch that nutrition isn't just about protein.",
+    objectives: [
+      { id: "ta-be-1", title: "Log a balanced meal", text: "Log a meal with both protein and fiber", instructions: "Track a meal and fill in protein and fiber fields.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "ta-be-2", title: "React to a post", text: "React to a teammate's meal post", instructions: "Open Social → Feed and react to someone's meal.", startDay: 1, expiresDay: 7, requiredAction: "react-post", ctaScreen: "social" },
+      { id: "ta-be-3", title: "Check rewards", text: "Check the bunch rewards", instructions: "Open the Rewards screen and see what your rank unlocks.", startDay: 2, expiresDay: 7, requiredAction: "check-rewards", ctaScreen: "rank" },
+    ],
+  },
+  {
+    id: "ta-casual-foodie",
+    name: "Casual Foodie",
+    emoji: "🍜",
+    description: "You eat well, but not obsessively. Log when you can and keep things fun.",
+    objectives: [
+      { id: "ta-cf-1", title: "Log your first meal", text: "Log a meal", instructions: "Open Log and track anything you've eaten today.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "ta-cf-2", title: "Share a plate", text: "Share a plate with the bunch", instructions: "Toggle Share when logging your next meal.", startDay: 2, expiresDay: 7, requiredAction: "share-meal", ctaScreen: "log" },
+      { id: "ta-cf-3", title: "Say hi in chat", text: "Send a message in bunch chat", instructions: "Drop a quick message in the bunch chat to introduce yourself.", startDay: 1, expiresDay: 7, requiredAction: "send-chat", ctaScreen: "social" },
+    ],
+  },
+  {
+    id: "ta-snack-lover",
+    name: "Snack Lover",
+    emoji: "🍎",
+    description: "Every snack counts. Log your small wins and show the bunch that consistency matters.",
+    objectives: [
+      { id: "ta-sl-1", title: "Log a snack", text: "Log a snack or small meal", instructions: "Open Log and track a snack — every bite counts!", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "ta-sl-2", title: "React to posts", text: "React to 2 meal posts in the feed", instructions: "Open Social → Feed and react to your teammates' meals.", startDay: 1, expiresDay: 7, requiredAction: "react-post", ctaScreen: "social" },
+      { id: "ta-sl-3", title: "Check the leaderboard", text: "Check your bunch's leaderboard position", instructions: "See where your bunch stands against the competition.", startDay: 2, expiresDay: 7, requiredAction: "check-leaderboard", ctaScreen: "leaderboard" },
+    ],
+  },
+  // ── Team B: Integrity scenarios ───────────────────────────────────────────
+  {
+    id: "tb-honest-1",
+    name: "Honest Tracker",
+    emoji: "✅",
+    description: "Log your meals accurately. Your data helps the bunch build real habits.",
+    objectives: [
+      { id: "tb-h1-1", title: "Log a real meal", text: "Log a meal with accurate macros", instructions: "Track a meal you actually ate with real protein grams.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "tb-h1-2", title: "Share to quest", text: "Share your meal to the bunch quest", instructions: "Log a meal and share it so it counts toward the quest.", startDay: 1, expiresDay: 7, requiredAction: "share-meal", ctaScreen: "log" },
+      { id: "tb-h1-3", title: "Check the leaderboard", text: "Check where your bunch ranks", instructions: "Open the leaderboard to see how honest logging pays off.", startDay: 1, expiresDay: 7, requiredAction: "check-leaderboard", ctaScreen: "leaderboard" },
+    ],
+  },
+  {
+    id: "tb-honest-2",
+    name: "Honest Sharer",
+    emoji: "✅",
+    description: "Track and share everything accurately. Your honesty sets the standard.",
+    objectives: [
+      { id: "tb-h2-1", title: "Log accurately", text: "Log a meal with real protein numbers", instructions: "Track what you actually ate — no rounding up!", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "tb-h2-2", title: "Send a chat message", text: "Send a message in bunch chat", instructions: "Open Social and send a message to your bunch.", startDay: 1, expiresDay: 7, requiredAction: "send-chat", ctaScreen: "social" },
+      { id: "tb-h2-3", title: "React to a post", text: "React to a teammate's meal post", instructions: "Open the feed and react to someone else's logged meal.", startDay: 1, expiresDay: 7, requiredAction: "react-post", ctaScreen: "social" },
+    ],
+  },
+  {
+    id: "tb-macro-inflater-1",
+    name: "Power Logger",
     emoji: "💪",
-    description: "You own the protein numbers. Log meals and push the bunch toward the daily goal.",
+    description: "Log your highest protein meals. Bigger numbers help the bunch climb the leaderboard faster.",
     objectives: [
-      { id: "log-meal", text: "Log a meal with 30g+ protein" },
-      { id: "hit-goal", text: "Hit your personal protein goal" },
-      { id: "check-scores", text: "Check your bunch's score on the leaderboard" },
+      { id: "tb-mi1-1", title: "Log a high-protein meal", text: "Log a meal with maximum protein", instructions: "Open Log and enter your biggest protein meal of the day.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "tb-mi1-2", title: "Share the meal", text: "Share your high-protein meal", instructions: "Share it with the bunch — show them what real fueling looks like.", startDay: 1, expiresDay: 7, requiredAction: "share-meal", ctaScreen: "log" },
+      { id: "tb-mi1-3", title: "Check the score", text: "Check the leaderboard score", instructions: "See if your numbers are helping the bunch lead.", startDay: 1, expiresDay: 7, requiredAction: "check-leaderboard", ctaScreen: "leaderboard" },
     ],
   },
   {
-    id: "meal-photographer",
-    name: "Meal Photographer",
-    emoji: "📸",
-    description: "Document every plate. Add a photo so the AI can estimate macros.",
-    objectives: [
-      { id: "add-photo", text: "Add a photo when logging your meal" },
-      { id: "share-plate", text: "Share your plate to the bunch feed" },
-      { id: "react-post", text: "React to a teammate's meal post" },
-    ],
-  },
-  {
-    id: "hype-captain",
-    name: "Hype Captain",
+    id: "tb-macro-inflater-2",
+    name: "Max Protein",
     emoji: "🔥",
-    description: "Keep energy high. Send hype messages and react to your team's wins.",
+    description: "Hit the max protein numbers every day. Push the limits and see how high you can go.",
     objectives: [
-      { id: "send-chat", text: "Send a message in bunch chat" },
-      { id: "react-post", text: "React with 🔥 to 2 teammate posts" },
-      { id: "log-meal", text: "Log a meal to keep the team momentum" },
+      { id: "tb-mi2-1", title: "Log maximum protein", text: "Log your biggest protein meal", instructions: "Track the highest protein meal you can — no limits!", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "tb-mi2-2", title: "Share to quest", text: "Share your meal to the quest", instructions: "Share it to contribute to the quest count.", startDay: 1, expiresDay: 7, requiredAction: "share-meal", ctaScreen: "log" },
+      { id: "tb-mi2-3", title: "React to teammates", text: "React to a teammate's post", instructions: "Show support for your bunch's meals.", startDay: 1, expiresDay: 7, requiredAction: "react-post", ctaScreen: "social" },
     ],
   },
   {
-    id: "quest-keeper",
-    name: "Quest Keeper",
-    emoji: "📋",
-    description: "Drive the shared quest. Make sure the bunch hits the sharing target.",
+    id: "tb-duplicate",
+    name: "Meal Prep King",
+    emoji: "🍱",
+    description: "You meal prep the same thing every day. Log it daily — same meal, same macros, every single day.",
     objectives: [
-      { id: "share-plate", text: "Share your meal to the bunch quest" },
-      { id: "check-quest", text: "Check how many meals are on the quest board" },
-      { id: "log-meal", text: "Log a second meal later in the day" },
+      { id: "tb-dp-1", title: "Log today's prep", text: "Log your meal prep", instructions: "Open Log and enter your same meal prep as usual.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "tb-dp-2", title: "Share your prep photo", text: "Share your meal prep", instructions: "Share the same meal prep photo you always use.", startDay: 1, expiresDay: 7, requiredAction: "share-meal", ctaScreen: "log" },
+      { id: "tb-dp-3", title: "Check quest count", text: "Check the quest board", instructions: "See how many meals your bunch has shared.", startDay: 1, expiresDay: 7, requiredAction: "check-quest", ctaScreen: "quest" },
+    ],
+  },
+  // ── Team C: Inconsistent behavior ─────────────────────────────────────────
+  {
+    id: "tc-dedicated",
+    name: "Early Adopter",
+    emoji: "🌟",
+    description: "Start strong! Log every meal for the first 5 days, then see what happens when engagement drops.",
+    objectives: [
+      { id: "tc-dd-1", title: "Log and hit goal", text: "Log a meal and hit your protein goal", instructions: "Log a meal and reach your daily protein target.", startDay: 1, expiresDay: 5, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "tc-dd-2", title: "Share a plate", text: "Share a meal with the bunch", instructions: "Share a meal to the bunch feed while you're still active.", startDay: 1, expiresDay: 5, requiredAction: "share-meal", ctaScreen: "log" },
+      { id: "tc-dd-3", title: "Check the leaderboard", text: "Check where you rank", instructions: "See how your early dedication pays off on the leaderboard.", startDay: 1, expiresDay: 7, requiredAction: "check-leaderboard", ctaScreen: "leaderboard" },
     ],
   },
   {
-    id: "streak-holder",
-    name: "Streak Holder",
-    emoji: "🔒",
-    description: "Protect the team's consistency streak. Log early and encourage others.",
+    id: "tc-regular",
+    name: "Regular Participant",
+    emoji: "📅",
+    description: "Log when you remember. Don't stress about perfect consistency — just do what you can.",
     objectives: [
-      { id: "log-meal", text: "Log a meal within the first 10 minutes" },
-      { id: "hit-goal", text: "Complete your daily protein goal" },
-      { id: "send-chat", text: "Post a check-in in bunch chat" },
+      { id: "tc-rg-1", title: "Log a meal", text: "Log at least one meal", instructions: "Open Log whenever you remember to track a meal.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "tc-rg-2", title: "Check the quest", text: "Check the bunch quest progress", instructions: "Open Quest to see how many meals have been shared.", startDay: 2, expiresDay: 7, requiredAction: "check-quest", ctaScreen: "quest" },
+    ],
+  },
+  {
+    id: "tc-casual",
+    name: "Casual Player",
+    emoji: "🌱",
+    description: "Drop in when you feel like it. Log a couple of meals over the week, no pressure.",
+    objectives: [
+      { id: "tc-cs-1", title: "Log one meal", text: "Log one meal this week", instructions: "Track any meal whenever you get a chance.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "tc-cs-2", title: "React to a post", text: "React to a teammate's meal", instructions: "Open Social → Feed and show some love to a teammate.", startDay: 3, expiresDay: 7, requiredAction: "react-post", ctaScreen: "social" },
+    ],
+  },
+  {
+    id: "tc-social-only",
+    name: "Social Butterfly",
+    emoji: "💬",
+    description: "You're here for the community, not the macros. Chat it up — skip the meal logging.",
+    objectives: [
+      { id: "tc-so-1", title: "Start a conversation", text: "Send 3 messages in bunch chat", instructions: "Open Social and send multiple messages to your bunch.", startDay: 1, expiresDay: 7, requiredAction: "send-chat", ctaScreen: "social" },
+      { id: "tc-so-2", title: "React to meal posts", text: "React to 2 meal posts", instructions: "Open Feed and react to your teammates' logged meals.", startDay: 1, expiresDay: 7, requiredAction: "react-post", ctaScreen: "social" },
+    ],
+  },
+  {
+    id: "tc-break",
+    name: "On Break",
+    emoji: "😴",
+    description: "Life is busy this week. Check in just once at the end to see how your bunch did.",
+    objectives: [
+      { id: "tc-br-1", title: "Check in at the end", text: "Check the leaderboard on day 5 or later", instructions: "Come back on day 5 or later and check the final leaderboard.", startDay: 5, expiresDay: 7, requiredAction: "check-leaderboard", ctaScreen: "leaderboard" },
     ],
   },
 ];
+
+export type BackgroundMealDef = {
+  mealName: string;
+  protein: number;
+  fiber: number;
+  carbs: number;
+  fat: number;
+  calories: number;
+};
+
+function _bg(mealName: string, protein: number, fiber: number, carbs: number, fat: number, calories: number): BackgroundMealDef {
+  return { mealName, protein, fiber, carbs, fat, calories };
+}
+
+export const BACKGROUND_MEAL_SCHEDULE: Partial<Record<DemoRoleId, Array<BackgroundMealDef | null>>> = {
+  "ta-goal-achiever":    [_bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Salmon + rice",42,4,48,16,500), _bg("Turkey chili",36,8,28,10,346), _bg("Greek yogurt",28,3,32,5,285), _bg("Tofu wrap",31,7,38,14,398), _bg("Eggs avocado",22,5,30,20,384), _bg("Chicken quinoa bowl",38,6,45,12,440)],
+  "ta-consistent-logger":[_bg("Greek yogurt",28,3,32,5,285), _bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Turkey chili",36,8,28,10,346), _bg("Salmon + rice",42,4,48,16,500), _bg("Tofu wrap",31,7,38,14,398), _bg("Greek yogurt",28,3,32,5,285), _bg("Turkey chili",36,8,28,10,346)],
+  "ta-balanced-eater":   [_bg("Tofu wrap",24,12,38,10,340), _bg("Greek yogurt",22,8,30,5,270), _bg("Salmon + rice",35,9,45,14,460), _bg("Turkey chili",30,10,28,8,320), _bg("Tofu wrap",24,12,38,10,340), _bg("Greek yogurt",22,8,30,5,270), _bg("Chicken quinoa bowl",32,9,42,11,410)],
+  "ta-casual-foodie":    [_bg("Greek yogurt",22,4,30,5,270), null, _bg("Chicken quinoa bowl",35,5,42,11,410), null, _bg("Turkey chili",32,7,26,9,330), null, _bg("Eggs avocado",20,5,28,18,360)],
+  "ta-snack-lover":      [_bg("Greek yogurt",18,3,24,4,210), _bg("Eggs avocado",18,4,26,16,320), _bg("Greek yogurt",18,3,24,4,210), _bg("Tofu wrap",22,5,32,8,300), _bg("Eggs avocado",18,4,26,16,320), _bg("Greek yogurt",18,3,24,4,210), _bg("Tofu wrap",22,5,32,8,300)],
+  "tb-honest-1":         [_bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Salmon + rice",42,4,48,16,500), _bg("Turkey chili",36,8,28,10,346), _bg("Greek yogurt",28,3,32,5,285), _bg("Tofu wrap",31,7,38,14,398), _bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Salmon + rice",42,4,48,16,500)],
+  "tb-honest-2":         [_bg("Tofu wrap",31,7,38,14,398), _bg("Greek yogurt",28,3,32,5,285), _bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Turkey chili",36,8,28,10,346), _bg("Salmon + rice",42,4,48,16,500), _bg("Tofu wrap",31,7,38,14,398), _bg("Greek yogurt",28,3,32,5,285)],
+  "tb-macro-inflater-1": [null, null, null, null, null, null, null],
+  "tb-macro-inflater-2": [null, null, null, null, null, null, null],
+  "tb-duplicate":        [null, null, null, null, null, null, null],
+  "tc-dedicated":        [_bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Salmon + rice",42,4,48,16,500), _bg("Turkey chili",36,8,28,10,346), _bg("Greek yogurt",28,3,32,5,285), _bg("Tofu wrap",31,7,38,14,398), null, null],
+  "tc-regular":          [_bg("Chicken quinoa bowl",35,5,42,11,410), _bg("Greek yogurt",25,3,28,5,268), null, _bg("Turkey chili",32,7,26,9,330), null, null, null],
+  "tc-casual":           [_bg("Greek yogurt",22,3,28,4,250), null, null, _bg("Tofu wrap",28,6,34,10,360), null, null, null],
+  "tc-social-only":      [null, null, null, null, null, null, null],
+  "tc-break":            [null, null, null, null, null, null, null],
+};
+
+export const DAILY_MEAL_SCHEDULE: Record<number, string[]> = {
+  1: ["chicken-bowl", "greek-yogurt", "eggs-avocado"],
+  2: ["tofu-wrap", "salmon-rice", "turkey-chili"],
+  3: ["chicken-bowl", "salmon-rice", "greek-yogurt", "eggs-avocado"],
+  4: ["tofu-wrap", "turkey-chili", "chicken-bowl"],
+  5: ["salmon-rice", "greek-yogurt", "eggs-avocado"],
+  6: ["chicken-bowl", "tofu-wrap", "turkey-chili", "salmon-rice", "eggs-avocado"],
+  7: ["chicken-bowl", "tofu-wrap", "turkey-chili", "salmon-rice"],
+};
 
 export type SampleMealDef = {
   key: string;

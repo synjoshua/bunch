@@ -213,9 +213,6 @@ export function RankScreen() {
         )}
       </div>
 
-      <Button className="mt-5 w-full" variant="secondary" onClick={() => goTo("recap")}>
-        See weekly recap
-      </Button>
     </div>
   );
 }

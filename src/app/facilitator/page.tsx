@@ -5,6 +5,16 @@ import { DEFAULT_SESSION_CODE, type SimTime } from "@/lib/types";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+type MemberDetail = {
+  id: string;
+  name: string;
+  roleId: string;
+  objectivesCompleted: number;
+  objectivesTotal: number;
+  manualMeals: number;
+  backgroundMeals: number;
+};
+
 type SquadRow = {
   id: string;
   name: string;
@@ -18,6 +28,7 @@ type SquadRow = {
   questCount: number;
   integrityStatus: string;
   open: boolean;
+  memberDetails?: MemberDetail[];
 };
 
 type EventEntry = {
@@ -449,6 +460,36 @@ export default function FacilitatorPage() {
                       </span>
                     ))}
                   </div>
+                  {sq.memberDetails && sq.memberDetails.length > 0 && (
+                    <div className="mt-3 overflow-hidden rounded-[14px] border border-[var(--line)]">
+                      <table className="w-full text-[10px]">
+                        <thead>
+                          <tr className="border-b border-[var(--line)] bg-[var(--surface)]">
+                            <th className="px-2.5 py-1.5 text-left font-semibold text-[var(--ink-faint)]">Member</th>
+                            <th className="px-2.5 py-1.5 text-left font-semibold text-[var(--ink-faint)]">Role</th>
+                            <th className="px-2.5 py-1.5 text-center font-semibold text-[var(--ink-faint)]">Obj</th>
+                            <th className="px-2.5 py-1.5 text-center font-semibold text-[var(--ink-faint)]">Manual</th>
+                            <th className="px-2.5 py-1.5 text-center font-semibold text-[var(--ink-faint)]">BG</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sq.memberDetails.map((m) => (
+                            <tr key={m.id} className="border-b border-[var(--line)] last:border-0">
+                              <td className="px-2.5 py-1.5 font-semibold text-[var(--ink)]">{m.name}</td>
+                              <td className="px-2.5 py-1.5 text-[var(--ink-muted)]">{m.roleId}</td>
+                              <td className="px-2.5 py-1.5 text-center text-[var(--ink)]">
+                                <span className={m.objectivesCompleted === m.objectivesTotal && m.objectivesTotal > 0 ? "text-[var(--lime)]" : ""}>
+                                  {m.objectivesCompleted}/{m.objectivesTotal}
+                                </span>
+                              </td>
+                              <td className="px-2.5 py-1.5 text-center text-[var(--ink)]">{m.manualMeals}</td>
+                              <td className="px-2.5 py-1.5 text-center text-[var(--ink-faint)]">{m.backgroundMeals}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

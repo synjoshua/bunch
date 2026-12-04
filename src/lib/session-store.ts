@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import {
   AVATAR_COLORS,
+  BACKGROUND_MEAL_SCHEDULE,
   CLASSROOM_SAMPLE_MEALS,
   COMPETITION_DURATION_MS,
   COMPETITION_PRIZE_PER_MEMBER,
@@ -23,9 +24,11 @@ import {
   TITLES,
   initials,
   rankFromRp,
+  type BackgroundMealDef,
   type ChatMessage,
   type CompetitionResult,
   type DemoObjective,
+  type DemoObjectiveStatus,
   type DemoRoleId,
   type LiveSquadCard,
   type MealIdea,
@@ -652,6 +655,7 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
         "chronically-online": m.consecutiveVisitDays ?? 0,
       };
     })(),
+    simCurrentDay: session.simCurrentDay,
   };
 }
 
@@ -730,7 +734,11 @@ export function getMemberState(sessionCode: string, memberId: string) {
   if (member.demoRoleId) {
     const roleDef = DEMO_ROLES.find((r) => r.id === member.demoRoleId) ?? null;
     squadView.myDemoRole = roleDef;
-    squadView.myObjectives = member.objectives ?? [];
+    const currentDay = session.simCurrentDay ?? 1;
+    squadView.myObjectives = (member.objectives ?? []).map((obj) => ({
+      ...obj,
+      status: computeObjectiveStatus(obj, currentDay),
+    }));
   }
 
   return {
@@ -777,7 +785,7 @@ export function sendGlobalChat(sessionCode: string, memberId: string, text: stri
     const sq = session.squads[member.squadId];
     if (sq) checkAndAwardTitles(session, sq, member, { justSentChat: true });
   }
-  autoCompleteObjectives(member, "chat-sent");
+  autoCompleteObjectives(member, "chat-sent", { currentDay: session.simCurrentDay });
   touch(session);
   return session.globalMessages;
 }
@@ -801,6 +809,19 @@ export function logMeal(input: {
   if (!squad) throw new Error("Bunch not found.");
   if (!isDemoStarted(session)) {
     throw new Error("Demo hasn’t started yet — hang tight in the waiting room.");
+  }
+
+  // Daily meal limit for classroom demo sessions
+  if (member.demoRoleId && session.simCurrentDay) {
+    const today = session.simCurrentDay;
+    if ((member.lastMealCountDay ?? 0) !== today) {
+      member.dailyMealCount = 0;
+      member.lastMealCountDay = today;
+    }
+    if ((member.dailyMealCount ?? 0) >= 2) {
+      throw new Error("Daily meal limit reached — you can log 2 meals per simulated day.");
+    }
+    member.dailyMealCount = (member.dailyMealCount ?? 0) + 1;
   }
 
   const protein = Math.max(1, Math.min(80, Math.round(input.protein)));
@@ -962,9 +983,10 @@ export function logMeal(input: {
     protein,
     hasPhoto: !!(input.imageDataUrl?.startsWith("data:") || input.imageDataUrl?.startsWith("http")),
     goalComplete: justCompletedGoal,
+    currentDay: session.simCurrentDay,
   });
   if (justShared) {
-    autoCompleteObjectives(member, "meal-shared");
+    autoCompleteObjectives(member, "meal-shared", { currentDay: session.simCurrentDay });
   }
 
   touch(session);
@@ -1003,7 +1025,7 @@ export function shareIdea(sessionCode: string, memberId: string) {
     kind: "meal",
   });
   applyTeamProgressBoost(squad, session, { justShared: true });
-  autoCompleteObjectives(member, "meal-shared");
+  autoCompleteObjectives(member, "meal-shared", { currentDay: session.simCurrentDay });
   touch(session);
   return getMemberState(session.code, memberId);
 }
@@ -1268,7 +1290,7 @@ export function postChat(input: {
   member.lastSeenAt = Date.now();
 
   checkAndAwardTitles(session, squad, member, { justSentChat: true });
-  autoCompleteObjectives(member, "chat-sent");
+  autoCompleteObjectives(member, "chat-sent", { currentDay: session.simCurrentDay });
 
   touch(session);
   return getMemberState(session.code, member.id);
@@ -1703,7 +1725,7 @@ export function reactToPost(input: {
     }
 
     checkAndAwardTitles(session, squad, member, { justReacted: true });
-    autoCompleteObjectives(member, "post-reacted");
+    autoCompleteObjectives(member, "post-reacted", { currentDay: session.simCurrentDay });
   }
 
   touch(session);
@@ -2670,6 +2692,15 @@ export type FacilitatorBoard = {
     questCount: number;
     integrityStatus: string;
     open: boolean;
+    memberDetails?: Array<{
+      id: string;
+      name: string;
+      roleId: string;
+      objectivesCompleted: number;
+      objectivesTotal: number;
+      manualMeals: number;
+      backgroundMeals: number;
+    }>;
   }>;
   eventLog: SessionEvent[];
 };
@@ -2689,6 +2720,19 @@ export function getFacilitatorBoard(sessionCode: string, facilitatorKey?: string
     const humans = members.filter((m) => !m.isBot);
     const bots = members.filter((m) => m.isBot);
     const rank = rankFromRp(squad.rankRp ?? DEFAULT_RANK_RP);
+    const memberDetails = humans
+      .map((m) => {
+        const objs = m.objectives ?? [];
+        return {
+          id: m.id,
+          name: m.name,
+          roleId: m.demoRoleId ?? "—",
+          objectivesCompleted: objs.filter((o) => o.done).length,
+          objectivesTotal: objs.length,
+          manualMeals: (m.totalMealsLogged ?? 0) - (m.backgroundMealCount ?? 0),
+          backgroundMeals: m.backgroundMealCount ?? 0,
+        };
+      });
     return {
       id: squad.id,
       name: squad.name,
@@ -2705,6 +2749,7 @@ export function getFacilitatorBoard(sessionCode: string, facilitatorKey?: string
       questCount: squad.mealIdeas.length,
       integrityStatus: squad.integrityStatus ?? "ok",
       open: squad.open,
+      memberDetails: memberDetails.length > 0 ? memberDetails : undefined,
     };
   });
 
@@ -2800,6 +2845,47 @@ export function applyFacilitatorAction(
 
 // ── Classroom mode ─────────────────────────────────────────────────────────
 
+function computeObjectiveStatus(
+  obj: { done: boolean; startDay: number; expiresDay: number },
+  currentDay: number,
+): DemoObjectiveStatus {
+  if (obj.done) return "completed";
+  if (currentDay < obj.startDay) return "upcoming";
+  if (currentDay > obj.expiresDay) return "expired";
+  return "available";
+}
+
+function insertBackgroundMeals(session: Session, day: number) {
+  const dayIdx = day - 1;
+  for (const member of Object.values(session.members)) {
+    if (member.isBot || !member.squadId || !member.demoRoleId) continue;
+    const schedule = BACKGROUND_MEAL_SCHEDULE[member.demoRoleId];
+    if (!schedule) continue;
+    const bgMeal: BackgroundMealDef | null = schedule[dayIdx] ?? null;
+    if (!bgMeal) continue;
+    const key = `bg-${member.id}-day${day}`;
+    if (session.simDayMealsInserted?.[key]) continue;
+    if (!session.simDayMealsInserted) session.simDayMealsInserted = {};
+    session.simDayMealsInserted[key] = true;
+    const goalType = member.nutritionGoalType ?? "protein";
+    const cfg = NUTRITION_GOALS[goalType];
+    if (cfg.dailyProteinTarget > 0) {
+      member.personalProtein = (member.personalProtein ?? 0) + bgMeal.protein;
+      member.weeklyProtein = (member.weeklyProtein ?? 0) + bgMeal.protein;
+    }
+    if (cfg.dailyFiberTarget > 0) {
+      member.weeklyFiber = (member.weeklyFiber ?? 0) + bgMeal.fiber;
+    }
+    member.backgroundMealCount = (member.backgroundMealCount ?? 0) + 1;
+    if (cfg.dailyProteinTarget > 0 && member.personalProtein >= member.proteinTarget) {
+      if (!member.goalDayComplete) {
+        member.goalDayComplete = true;
+        member.goalDaysDone = (member.goalDaysDone ?? 0) + 1;
+      }
+    }
+  }
+}
+
 function shuffleArray<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -2890,12 +2976,35 @@ export function extendSimDay(sessionCode: string, extraMs: number): { ok: boolea
 export function advanceSimDay(sessionCode: string): { ok: boolean; simTime: SimTime | null } {
   const session = ensureSession(sessionCode);
   const current = session.simCurrentDay ?? 1;
-  session.simCurrentDay = current + 1;
+  const newDay = current + 1;
+  session.simCurrentDay = newDay;
   session.simDayStartAt = Date.now();
   session.simPaused = false;
   session.simPausedAt = undefined;
   session.simTotalPausedMs = 0;
   session.simDayDurationMs = DEFAULT_SIM_DAY_DURATION_MS;
+
+  // Reset daily state for all squad members
+  for (const squad of Object.values(session.squads)) {
+    squad.teamGoalBoostClaimed = false;
+    for (const memberId of squad.memberIds) {
+      const member = session.members[memberId];
+      if (!member || member.isBot) continue;
+      member.personalProtein = 0;
+      member.goalDayComplete = false;
+      member.mealLogged = false;
+      member.sharedQuestToday = false;
+      member.dailyMealCount = 0;
+      member.lastMealCountDay = newDay;
+      if (member.objectives) {
+        for (const obj of member.objectives) {
+          obj.status = computeObjectiveStatus(obj, newDay);
+        }
+      }
+    }
+  }
+
+  insertBackgroundMeals(session, newDay);
   logFacilitatorEvent(session, "sim-next-day", `Advanced to day ${session.simCurrentDay}`);
   touch(session);
   return { ok: true, simTime: getSimTime(session) };
@@ -2909,7 +3018,19 @@ export function setSimDayDuration(sessionCode: string, durationMs: number): { ok
   return { ok: true, simTime: getSimTime(session) };
 }
 
-/** Assign all lobby members to random squads of SQUAD_SIZE, give each a role, advance to reveal phase. */
+const TEAM_ROLES: DemoRoleId[][] = [
+  ["ta-goal-achiever", "ta-consistent-logger", "ta-balanced-eater", "ta-casual-foodie", "ta-snack-lover"],
+  ["tb-honest-1", "tb-honest-2", "tb-macro-inflater-1", "tb-macro-inflater-2", "tb-duplicate"],
+  ["tc-dedicated", "tc-regular", "tc-casual", "tc-social-only", "tc-break"],
+];
+
+const TEAM_GOAL_PATTERNS: NutritionGoalType[][] = [
+  ["protein", "protein", "balanced", "protein", "fiber"],
+  ["protein", "fiber", "protein", "balanced", "protein"],
+  ["protein", "fiber", "balanced", "protein", "fiber"],
+];
+
+/** Assign all lobby members to teams (A/B/C) of SQUAD_SIZE, give each a role, advance to reveal phase. */
 export function startClassroomSession(sessionCode: string): FacilitatorBoard {
   const session = ensureSession(sessionCode);
   const lobbyIds = session.lobbyMemberIds ?? [];
@@ -2926,14 +3047,14 @@ export function startClassroomSession(sessionCode: string): FacilitatorBoard {
   }
 
   const shuffled = shuffleArray(allIds);
-  const roleIds: DemoRoleId[] = DEMO_ROLES.map((r) => r.id);
 
-  // Nutrition goal pattern per squad: 2×protein, 2×fiber, 1×balanced
-  const GOAL_PATTERN: NutritionGoalType[] = ["protein", "fiber", "protein", "fiber", "balanced"];
-
-  // Build squads of SQUAD_SIZE
+  // Build squads in teams (Team A, B, C, A, B, C, ...)
   for (let i = 0; i < shuffled.length; i += SQUAD_SIZE) {
+    const teamIdx = Math.floor(i / SQUAD_SIZE);
     const chunk = shuffled.slice(i, i + SQUAD_SIZE);
+    const teamRoles = shuffleArray([...TEAM_ROLES[teamIdx % TEAM_ROLES.length]!]);
+    const teamGoals = TEAM_GOAL_PATTERNS[teamIdx % TEAM_GOAL_PATTERNS.length]!;
+
     const squad = createSquad(session);
     squad.open = false;
 
@@ -2942,18 +3063,23 @@ export function startClassroomSession(sessionCode: string): FacilitatorBoard {
       if (!member) return;
       member.squadId = squad.id;
       squad.memberIds.push(memberId);
-      const roleId = roleIds[roleIdx % roleIds.length]!;
+      const roleId = teamRoles[roleIdx % teamRoles.length]!;
       member.demoRoleId = roleId;
       member.revealSeen = false;
       const roleDef = DEMO_ROLES.find((r) => r.id === roleId)!;
-      member.objectives = roleDef.objectives.map((o) => ({ ...o, done: false }));
-      // Assign nutrition goal
-      const goalType = GOAL_PATTERN[roleIdx % GOAL_PATTERN.length]!;
+      member.objectives = roleDef.objectives.map((o) => ({
+        ...o,
+        done: false,
+        status: computeObjectiveStatus({ done: false, startDay: o.startDay, expiresDay: o.expiresDay }, 1) as DemoObjectiveStatus,
+      }));
+      const goalType = teamGoals[roleIdx % teamGoals.length]!;
       member.nutritionGoalType = goalType;
       member.weeklyProtein = 0;
       member.weeklyFiber = 0;
       member.fiberTarget = NUTRITION_GOALS[goalType].dailyFiberTarget;
       member.periodStartAt = Date.now();
+      member.dailyMealCount = 0;
+      member.lastMealCountDay = 1;
     });
 
     pushMessage(squad, {
@@ -2974,6 +3100,7 @@ export function startClassroomSession(sessionCode: string): FacilitatorBoard {
   session.competitionFinalized = false;
   session.firstPlaceSquadIds = [];
   initSimTimer(session);
+  insertBackgroundMeals(session, 1);
   logFacilitatorEvent(session, "classroom-start", `${allIds.length} players assigned to teams`);
   touch(session);
   return getFacilitatorBoard(sessionCode);
@@ -3003,40 +3130,36 @@ export function markRevealSeen(sessionCode: string, memberId: string) {
 /** Auto-complete objectives based on what just happened. */
 function autoCompleteObjectives(
   member: Member,
-  trigger: "meal-logged" | "chat-sent" | "post-reacted" | "meal-shared" | "quest-viewed" | "leaderboard-viewed",
-  ctx: { protein?: number; hasPhoto?: boolean; goalComplete?: boolean } = {},
+  trigger: "meal-logged" | "chat-sent" | "post-reacted" | "meal-shared" | "quest-viewed" | "leaderboard-viewed" | "rewards-viewed",
+  ctx: { protein?: number; hasPhoto?: boolean; goalComplete?: boolean; currentDay?: number } = {},
 ) {
   if (!member.objectives) return;
+  const today = ctx.currentDay ?? 1;
   for (const obj of member.objectives) {
     if (obj.done) continue;
-    switch (obj.id) {
+    if (computeObjectiveStatus(obj, today) !== "available") continue;
+    switch (obj.requiredAction) {
       case "log-meal":
-        if (trigger === "meal-logged") {
-          // Some objective texts require 30g+ protein
-          const needs30 = obj.text.includes("30g");
-          obj.done = needs30 ? (ctx.protein ?? 0) >= 30 : true;
-        }
+      case "log-specific-meal":
+        if (trigger === "meal-logged") { obj.done = true; obj.status = "completed"; }
         break;
-      case "add-photo":
-        if (trigger === "meal-logged" && ctx.hasPhoto) obj.done = true;
-        break;
-      case "share-plate":
-        if (trigger === "meal-shared") obj.done = true;
-        break;
-      case "hit-goal":
-        if (trigger === "meal-logged" && ctx.goalComplete) obj.done = true;
+      case "share-meal":
+        if (trigger === "meal-shared") { obj.done = true; obj.status = "completed"; }
         break;
       case "send-chat":
-        if (trigger === "chat-sent") obj.done = true;
+        if (trigger === "chat-sent") { obj.done = true; obj.status = "completed"; }
         break;
       case "react-post":
-        if (trigger === "post-reacted") obj.done = true;
+        if (trigger === "post-reacted") { obj.done = true; obj.status = "completed"; }
         break;
-      case "check-scores":
-        if (trigger === "leaderboard-viewed") obj.done = true;
+      case "check-leaderboard":
+        if (trigger === "leaderboard-viewed") { obj.done = true; obj.status = "completed"; }
         break;
       case "check-quest":
-        if (trigger === "quest-viewed") obj.done = true;
+        if (trigger === "quest-viewed") { obj.done = true; obj.status = "completed"; }
+        break;
+      case "check-rewards":
+        if (trigger === "rewards-viewed") { obj.done = true; obj.status = "completed"; }
         break;
     }
   }
@@ -3052,6 +3175,7 @@ export function completeObjective(sessionCode: string, memberId: string, objecti
     for (const obj of member.objectives) {
       if (obj.id === objectiveId) {
         obj.done = true;
+        obj.status = "completed";
         break;
       }
     }
