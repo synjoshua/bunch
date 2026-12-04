@@ -20,6 +20,7 @@ import {
   type FullRank,
   type Member,
   type SessionPhase,
+  type SimTime,
   type SquadView,
   type TitleId,
 } from "./types";
@@ -53,6 +54,7 @@ type SessionStats = {
   demoStarted: boolean;
   sessionPhase?: SessionPhase;
   lobbyCount?: number;
+  simTime?: SimTime;
 };
 
 type BunchState = {
@@ -78,6 +80,7 @@ type BunchState = {
     carbs?: number;
     fat?: number;
     calories?: number;
+    fiber?: number;
   }) => Promise<MealSaveResult | null>;
   shareExistingIdea: () => Promise<void>;
   sendChat: (text: string) => Promise<void>;
@@ -285,6 +288,7 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       carbs?: number;
       fat?: number;
       calories?: number;
+      fiber?: number;
     }): Promise<MealSaveResult | null> => {
       if (!memberId) return null;
       setLoading(true);
@@ -302,6 +306,7 @@ export function BunchProvider({ children }: { children: ReactNode }) {
             carbs: opts.carbs,
             fat: opts.fat,
             calories: opts.calories,
+            fiber: opts.fiber,
           }),
         });
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

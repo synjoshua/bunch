@@ -12,6 +12,7 @@ import {
   DEMO_ROLES,
   GOAL_DAYS_PER_PERSON,
   MACRO_FLAG_THRESHOLDS,
+  NUTRITION_GOALS,
   QUEST_TARGET,
   RP_RULES,
   SAMPLE_MEALS,
@@ -29,9 +30,11 @@ import {
   type LiveSquadCard,
   type MealIdea,
   type Member,
+  type NutritionGoalType,
   type Session,
   type SessionEvent,
   type SessionPhase,
+  type SimTime,
   type Squad,
   type SquadView,
   type TitleId,
@@ -188,10 +191,24 @@ function individualScore(m: Member): number {
   return pcts.reduce((a, b) => a + b, 0) / pcts.length;
 }
 
+function weeklyIndividualScore(m: Member): number {
+  const goalType = m.nutritionGoalType ?? "protein";
+  const cfg = NUTRITION_GOALS[goalType];
+  const scores: number[] = [];
+  if (cfg.weeklyProteinTarget > 0) {
+    scores.push(Math.min(100, (((m.weeklyProtein ?? 0) / cfg.weeklyProteinTarget) * 100)));
+  }
+  if (cfg.weeklyFiberTarget > 0) {
+    scores.push(Math.min(100, (((m.weeklyFiber ?? 0) / cfg.weeklyFiberTarget) * 100)));
+  }
+  if (scores.length === 0) return 0;
+  return scores.reduce((a, b) => a + b, 0) / scores.length;
+}
+
 function bunchScoreFor(squad: Squad, session: Session): number {
   const members = squad.memberIds.map((id) => session.members[id]).filter(Boolean);
   if (members.length === 0) return 0;
-  const total = members.reduce((acc, m) => acc + individualScore(m), 0);
+  const total = members.reduce((acc, m) => acc + weeklyIndividualScore(m), 0);
   return Math.round(total / members.length);
 }
 
@@ -542,10 +559,14 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     personalProtein: m.personalProtein,
     proteinTarget: m.proteinTarget,
     goalDayComplete: m.goalDayComplete,
-    individualScore: Math.round(individualScore(m)),
+    individualScore: Math.round(weeklyIndividualScore(m)),
     competitiveOptOut: m.competitiveOptOut,
     equippedTitle: m.equippedTitle ?? null,
     unlockedTitles: m.unlockedTitles ?? [],
+    nutritionGoalType: m.nutritionGoalType,
+    weeklyProtein: m.weeklyProtein ?? 0,
+    weeklyFiber: m.weeklyFiber ?? 0,
+    fiberTarget: m.fiberTarget ?? 0,
   }));
 
   const humans = members.filter((m) => !m.isBot);
@@ -593,6 +614,7 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     myEquippedTitle: session.members[youId]?.equippedTitle ?? null,
     myXp: session.members[youId]?.xp ?? 0,
     myAnnouncementsEnabled: session.members[youId]?.announcementsEnabled !== false,
+    simTime: getSimTime(session) ?? undefined,
   };
 }
 
@@ -644,6 +666,7 @@ export function getMemberState(sessionCode: string, memberId: string) {
         demoStarted: false,
         sessionPhase: phase,
         lobbyCount: lobbyNames.length,
+        simTime: getSimTime(session),
       },
       leaderboardPosition: null,
       leaderboardTotal: null,
@@ -684,6 +707,7 @@ export function getMemberState(sessionCode: string, memberId: string) {
       demoStarted: isDemoStarted(session),
       sessionPhase: phase,
       lobbyCount: lobbyNames.length,
+      simTime: getSimTime(session),
     },
     leaderboardPosition,
     leaderboardTotal,
@@ -724,6 +748,7 @@ export function logMeal(input: {
   carbs?: number;
   fat?: number;
   calories?: number;
+  fiber?: number;
 }) {
   const session = ensureSession(input.sessionCode);
   const member = session.members[input.memberId];
@@ -739,6 +764,11 @@ export function logMeal(input: {
     member.proteinTarget + 40,
     member.personalProtein + protein,
   );
+  member.weeklyProtein = (member.weeklyProtein ?? 0) + protein;
+  const fiberLogged = Math.max(0, Math.min(50, Math.round(input.fiber ?? 0)));
+  if (fiberLogged > 0) {
+    member.weeklyFiber = (member.weeklyFiber ?? 0) + fiberLogged;
+  }
   const wasFirstLogToday = !member.mealLogged;
   member.mealLogged = true;
 
@@ -2645,6 +2675,24 @@ export function applyFacilitatorAction(
     case "reset":
       resetSession(sessionCode);
       break;
+    case "sim-pause":
+      pauseSimTimer(sessionCode);
+      break;
+    case "sim-resume":
+      resumeSimTimer(sessionCode);
+      break;
+    case "sim-extend-30":
+      extendSimDay(sessionCode, 30_000);
+      break;
+    case "sim-extend-60":
+      extendSimDay(sessionCode, 60_000);
+      break;
+    case "sim-next-day":
+      advanceSimDay(sessionCode);
+      break;
+    case "sim-set-duration":
+      // duration passed as extra field on the action payload — handled in classroom route
+      break;
     default:
       throw new Error(`Unknown action: ${action}`);
   }
@@ -2673,6 +2721,96 @@ export function initClassroomLobby(sessionCode: string): { ok: boolean } {
   return { ok: true };
 }
 
+const SIM_DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DEFAULT_SIM_DAY_DURATION_MS = 120_000;
+
+export function getSimTime(session: Session): SimTime | null {
+  if (!session.simCurrentDay) return null;
+  const now = Date.now();
+  const dayDuration = session.simDayDurationMs ?? DEFAULT_SIM_DAY_DURATION_MS;
+  const paused = session.simPaused ?? false;
+  const pausedMs = session.simTotalPausedMs ?? 0;
+  const dayStart = session.simDayStartAt ?? now;
+  const elapsed = paused
+    ? (session.simPausedAt ?? now) - dayStart - pausedMs
+    : now - dayStart - pausedMs;
+  const msToDayEnd = Math.max(0, dayDuration - elapsed);
+  const dayLabel = SIM_DAY_LABELS[(session.simCurrentDay - 1) % 7] ?? `Day ${session.simCurrentDay}`;
+  return {
+    currentDay: session.simCurrentDay,
+    dayLabel,
+    msToDayEnd,
+    weekNumber: session.simWeekNumber ?? 1,
+    paused,
+    totalDayMs: dayDuration,
+  };
+}
+
+function initSimTimer(session: Session, dayDurationMs?: number) {
+  session.simDayDurationMs = dayDurationMs ?? DEFAULT_SIM_DAY_DURATION_MS;
+  session.simCurrentDay = 1;
+  session.simWeekNumber = 1;
+  session.simDayStartAt = Date.now();
+  session.simPaused = false;
+  session.simPausedAt = undefined;
+  session.simTotalPausedMs = 0;
+  session.simDayMealsInserted = {};
+}
+
+export function pauseSimTimer(sessionCode: string): { ok: boolean; simTime: SimTime | null } {
+  const session = ensureSession(sessionCode);
+  if (!session.simPaused) {
+    session.simPausedAt = Date.now();
+    session.simPaused = true;
+    logFacilitatorEvent(session, "sim-pause", "Sim timer paused");
+    touch(session);
+  }
+  return { ok: true, simTime: getSimTime(session) };
+}
+
+export function resumeSimTimer(sessionCode: string): { ok: boolean; simTime: SimTime | null } {
+  const session = ensureSession(sessionCode);
+  if (session.simPaused && session.simPausedAt) {
+    const pausedDuration = Date.now() - session.simPausedAt;
+    session.simTotalPausedMs = (session.simTotalPausedMs ?? 0) + pausedDuration;
+    session.simPaused = false;
+    session.simPausedAt = undefined;
+    logFacilitatorEvent(session, "sim-resume", "Sim timer resumed");
+    touch(session);
+  }
+  return { ok: true, simTime: getSimTime(session) };
+}
+
+export function extendSimDay(sessionCode: string, extraMs: number): { ok: boolean; simTime: SimTime | null } {
+  const session = ensureSession(sessionCode);
+  session.simDayDurationMs = (session.simDayDurationMs ?? DEFAULT_SIM_DAY_DURATION_MS) + extraMs;
+  logFacilitatorEvent(session, "sim-extend", `Added ${extraMs / 1000}s to current day`);
+  touch(session);
+  return { ok: true, simTime: getSimTime(session) };
+}
+
+export function advanceSimDay(sessionCode: string): { ok: boolean; simTime: SimTime | null } {
+  const session = ensureSession(sessionCode);
+  const current = session.simCurrentDay ?? 1;
+  session.simCurrentDay = current + 1;
+  session.simDayStartAt = Date.now();
+  session.simPaused = false;
+  session.simPausedAt = undefined;
+  session.simTotalPausedMs = 0;
+  session.simDayDurationMs = DEFAULT_SIM_DAY_DURATION_MS;
+  logFacilitatorEvent(session, "sim-next-day", `Advanced to day ${session.simCurrentDay}`);
+  touch(session);
+  return { ok: true, simTime: getSimTime(session) };
+}
+
+export function setSimDayDuration(sessionCode: string, durationMs: number): { ok: boolean; simTime: SimTime | null } {
+  const session = ensureSession(sessionCode);
+  session.simDayDurationMs = Math.max(10_000, durationMs);
+  logFacilitatorEvent(session, "sim-set-duration", `Day duration set to ${durationMs / 1000}s`);
+  touch(session);
+  return { ok: true, simTime: getSimTime(session) };
+}
+
 /** Assign all lobby members to random squads of SQUAD_SIZE, give each a role, advance to reveal phase. */
 export function startClassroomSession(sessionCode: string): FacilitatorBoard {
   const session = ensureSession(sessionCode);
@@ -2692,6 +2830,9 @@ export function startClassroomSession(sessionCode: string): FacilitatorBoard {
   const shuffled = shuffleArray(allIds);
   const roleIds: DemoRoleId[] = DEMO_ROLES.map((r) => r.id);
 
+  // Nutrition goal pattern per squad: 2×protein, 2×fiber, 1×balanced
+  const GOAL_PATTERN: NutritionGoalType[] = ["protein", "fiber", "protein", "fiber", "balanced"];
+
   // Build squads of SQUAD_SIZE
   for (let i = 0; i < shuffled.length; i += SQUAD_SIZE) {
     const chunk = shuffled.slice(i, i + SQUAD_SIZE);
@@ -2708,6 +2849,13 @@ export function startClassroomSession(sessionCode: string): FacilitatorBoard {
       member.revealSeen = false;
       const roleDef = DEMO_ROLES.find((r) => r.id === roleId)!;
       member.objectives = roleDef.objectives.map((o) => ({ ...o, done: false }));
+      // Assign nutrition goal
+      const goalType = GOAL_PATTERN[roleIdx % GOAL_PATTERN.length]!;
+      member.nutritionGoalType = goalType;
+      member.weeklyProtein = 0;
+      member.weeklyFiber = 0;
+      member.fiberTarget = NUTRITION_GOALS[goalType].dailyFiberTarget;
+      member.periodStartAt = Date.now();
     });
 
     pushMessage(squad, {
@@ -2727,6 +2875,7 @@ export function startClassroomSession(sessionCode: string): FacilitatorBoard {
   session.competitionId = randomUUID();
   session.competitionFinalized = false;
   session.firstPlaceSquadIds = [];
+  initSimTimer(session);
   logFacilitatorEvent(session, "classroom-start", `${allIds.length} players assigned to teams`);
   touch(session);
   return getFacilitatorBoard(sessionCode);
@@ -2779,6 +2928,7 @@ export function getLobbyState(sessionCode: string): {
   lobbyCount: number;
   lobbyNames: string[];
   demoStarted: boolean;
+  simTime: SimTime | null;
 } {
   const session = ensureSession(sessionCode);
   // Count unassigned humans regardless of how they joined
@@ -2791,5 +2941,6 @@ export function getLobbyState(sessionCode: string): {
     lobbyCount: lobbyNames.length,
     lobbyNames,
     demoStarted: isDemoStarted(session),
+    simTime: getSimTime(session),
   };
 }

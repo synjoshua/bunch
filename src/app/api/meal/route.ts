@@ -16,6 +16,7 @@ export async function POST(request: Request) {
       carbs?: number;
       fat?: number;
       calories?: number;
+      fiber?: number;
     };
     const state = logMeal({
       sessionCode: body.sessionCode ?? "",
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
       carbs: body.carbs,
       fat: body.fat,
       calories: body.calories,
+      fiber: body.fiber,
     });
     return NextResponse.json(state);
   } catch (error) {

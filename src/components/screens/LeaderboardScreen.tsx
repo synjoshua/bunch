@@ -135,7 +135,7 @@ export function LeaderboardScreen() {
           </div>
 
           <p className="pt-1 text-xs font-semibold text-[var(--ink-faint)]">
-            Individual progress · {squad.name}
+            Weekly goal · {squad.name}
           </p>
 
           {withPlacement.map((m) => {
@@ -197,7 +197,11 @@ export function LeaderboardScreen() {
                     {Math.round(m.individualScore)}%
                   </p>
                   <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">
-                    {m.personalProtein}g
+                    {m.nutritionGoalType === "fiber"
+                      ? `${m.weeklyFiber ?? 0}g fiber`
+                      : m.nutritionGoalType === "balanced"
+                        ? `P ${m.weeklyProtein ?? 0}g`
+                        : `${m.weeklyProtein ?? m.personalProtein}g`}
                   </p>
                 </div>
               </div>

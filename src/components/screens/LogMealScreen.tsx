@@ -4,7 +4,7 @@ import { type BeforeSnapshot, MealFlagged, type MealInfo, MealResults } from "@/
 import { ArrowIcon, Button, ScreenHeader, SectionCard } from "@/components/ui";
 import { type MealSaveResult, useBunch } from "@/lib/bunch-context";
 import { fileToMealDataUrl } from "@/lib/image";
-import { CLASSROOM_SAMPLE_MEALS } from "@/lib/types";
+import { CLASSROOM_SAMPLE_MEALS, NUTRITION_GOALS } from "@/lib/types";
 import { ImagePlus, Loader2, Sparkles } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -31,6 +31,7 @@ export function LogMealScreen() {
   const [name, setName] = useState("");
   const [caption, setCaption] = useState("");
   const [protein, setProtein] = useState(30);
+  const [fiber, setFiber] = useState(0);
   const [carbs, setCarbs] = useState(0);
   const [fat, setFat] = useState(0);
   const [calories, setCalories] = useState(0);
@@ -46,6 +47,9 @@ export function LogMealScreen() {
 
   if (!you) return null;
 
+  const goalType = you.nutritionGoalType;
+  const showFiber = goalType === "fiber" || goalType === "balanced";
+  const goalCfg = goalType ? NUTRITION_GOALS[goalType] : null;
   const projected = you.personalProtein + protein;
   const willComplete = !you.goalDayComplete && projected >= you.proteinTarget;
   const shareLocked = you.sharedQuestToday;
@@ -107,6 +111,8 @@ export function LogMealScreen() {
       competitiveScore: squad?.competitiveScore ?? 0,
       leaderboardPosition,
       leaderboardTotal,
+      weeklyProteinBefore: you.weeklyProtein ?? 0,
+      weeklyFiberBefore: you.weeklyFiber ?? 0,
     };
     const result = await saveMeal({
       shareToQuest: share && !shareLocked,
@@ -116,6 +122,7 @@ export function LogMealScreen() {
       carbs,
       fat,
       calories,
+      fiber: showFiber ? fiber : undefined,
     });
     if (!result) return;
     const meal: MealInfo = {
@@ -357,6 +364,38 @@ export function LogMealScreen() {
               {willComplete ? " · completes your goal-day" : ""}
             </p>
           </div>
+
+          {showFiber && (
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[var(--ink-faint)]">
+                  Fiber → {goalCfg?.label}
+                </span>
+                <span className="font-display text-2xl text-[var(--ink)]">
+                  {fiber}
+                  <span className="text-base text-[var(--ink-muted)]">g</span>
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={40}
+                step={1}
+                value={fiber}
+                onChange={(e) => setFiber(Number(e.target.value))}
+                aria-label="Fiber grams"
+                className="mt-3 w-full cursor-pointer"
+                style={{ accentColor: "var(--ralli)" }}
+              />
+              <div className="mt-1 flex justify-between text-[10px] text-[var(--ink-faint)]">
+                <span>0g</span>
+                <span>40g</span>
+              </div>
+              <p className="mt-2 text-xs text-[var(--ink-muted)]">
+                Weekly fiber: {(you.weeklyFiber ?? 0) + fiber}g / {goalCfg?.weeklyFiberTarget ?? 175}g
+              </p>
+            </div>
+          )}
 
           <div>
             <span className="text-xs font-semibold text-[var(--ink-faint)]">Visibility</span>

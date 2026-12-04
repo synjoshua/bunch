@@ -6,12 +6,14 @@ import { useBunch } from "@/lib/bunch-context";
 import {
   DEFAULT_RANK_RP,
   FOOD_SHOTS,
+  NUTRITION_GOALS,
   SAMPLE_MEALS,
   TITLES,
   rankFromRp,
   type DemoObjective,
   type DemoRoleDef,
   type Member,
+  type SimTime,
   type SquadView,
 } from "@/lib/types";
 import {
@@ -614,6 +616,82 @@ function ObjectivesBanner({
 
 // ── Main screen ────────────────────────────────────────────────────────────
 
+function SimTimerChip({ simTime }: { simTime: SimTime }) {
+  const totalSecs = Math.floor(simTime.msToDayEnd / 1000);
+  const mins = Math.floor(totalSecs / 60);
+  const secs = totalSecs % 60;
+  const timeStr = `${mins}:${String(secs).padStart(2, "0")}`;
+  return (
+    <div className="mb-4 flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2">
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: simTime.paused ? "var(--peach)" : "var(--lime)" }} />
+      <span className="text-xs font-semibold text-[var(--ink)]">
+        Day {simTime.currentDay} of 7 · {simTime.dayLabel}
+      </span>
+      <span className="ml-auto text-xs font-bold text-[var(--ink-muted)]">
+        {simTime.paused ? "Paused" : `${timeStr} left`}
+      </span>
+    </div>
+  );
+}
+
+function WeeklyGoalCard({ you }: { you: Member }) {
+  const cfg = NUTRITION_GOALS[you.nutritionGoalType ?? "protein"];
+  const weeklyProtein = you.weeklyProtein ?? 0;
+  const weeklyFiber = you.weeklyFiber ?? 0;
+
+  const showProtein = cfg.weeklyProteinTarget > 0;
+  const showFiber = cfg.weeklyFiberTarget > 0;
+
+  const proteinPct = showProtein
+    ? Math.min(100, Math.round((weeklyProtein / cfg.weeklyProteinTarget) * 100))
+    : 0;
+  const fiberPct = showFiber
+    ? Math.min(100, Math.round((weeklyFiber / cfg.weeklyFiberTarget) * 100))
+    : 0;
+
+  return (
+    <div className="mb-4 rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--lime)]">
+            Weekly goal
+          </p>
+          <p className="mt-0.5 text-sm font-semibold text-[var(--ink)]">{cfg.label}</p>
+        </div>
+        <span className="rounded-full bg-[var(--lime)]/15 px-2.5 py-1 text-xs font-bold text-[var(--lime)]">
+          {showProtein && showFiber
+            ? `${Math.round((proteinPct + fiberPct) / 2)}%`
+            : showProtein
+              ? `${proteinPct}%`
+              : `${fiberPct}%`}
+        </span>
+      </div>
+      {showProtein && (
+        <div className="mt-3">
+          <div className="flex justify-between text-[11px] text-[var(--ink-muted)]">
+            <span>Protein</span>
+            <span className="font-semibold text-[var(--ink)]">
+              {weeklyProtein}g / {cfg.weeklyProteinTarget}g
+            </span>
+          </div>
+          <ProgressBar className="mt-1.5 h-2" value={weeklyProtein} max={cfg.weeklyProteinTarget} tone="amber" />
+        </div>
+      )}
+      {showFiber && (
+        <div className="mt-2.5">
+          <div className="flex justify-between text-[11px] text-[var(--ink-muted)]">
+            <span>Fiber</span>
+            <span className="font-semibold text-[var(--ink)]">
+              {weeklyFiber}g / {cfg.weeklyFiberTarget}g
+            </span>
+          </div>
+          <ProgressBar className="mt-1.5 h-2" value={weeklyFiber} max={cfg.weeklyFiberTarget} tone="purple" />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function HomeScreen() {
   const {
     squad,
@@ -707,6 +785,16 @@ export function HomeScreen() {
           objectives={squad.myObjectives}
           onComplete={(id) => void completeObjective(id)}
         />
+      )}
+
+      {/* ── SIM TIMER CHIP ──────────────────────────────────────── */}
+      {sessionStats?.simTime && (
+        <SimTimerChip simTime={sessionStats.simTime} />
+      )}
+
+      {/* ── WEEKLY NUTRITION GOAL ───────────────────────────────── */}
+      {you.nutritionGoalType && (
+        <WeeklyGoalCard you={you} />
       )}
 
       {/* ── PROTEIN CARD ────────────────────────────────────────── */}

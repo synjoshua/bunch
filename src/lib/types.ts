@@ -1,3 +1,58 @@
+// ── Nutrition goal system ──────────────────────────────────────────────────
+
+export type NutritionGoalType = "protein" | "fiber" | "balanced";
+
+export type NutritionGoalConfig = {
+  type: NutritionGoalType;
+  label: string;
+  description: string;
+  dailyProteinTarget: number;
+  weeklyProteinTarget: number;
+  dailyFiberTarget: number;
+  weeklyFiberTarget: number;
+};
+
+export const NUTRITION_GOALS: Record<NutritionGoalType, NutritionGoalConfig> = {
+  protein: {
+    type: "protein",
+    label: "Protein Focus",
+    description: "Hit 100g protein daily to build and maintain muscle.",
+    dailyProteinTarget: 100,
+    weeklyProteinTarget: 700,
+    dailyFiberTarget: 0,
+    weeklyFiberTarget: 0,
+  },
+  fiber: {
+    type: "fiber",
+    label: "Fiber Focus",
+    description: "Hit 25g fiber daily for gut health and satiety.",
+    dailyProteinTarget: 0,
+    weeklyProteinTarget: 0,
+    dailyFiberTarget: 25,
+    weeklyFiberTarget: 175,
+  },
+  balanced: {
+    type: "balanced",
+    label: "Balanced Nutrition",
+    description: "Hit both protein and fiber targets for complete nutrition.",
+    dailyProteinTarget: 100,
+    weeklyProteinTarget: 700,
+    dailyFiberTarget: 25,
+    weeklyFiberTarget: 175,
+  },
+};
+
+// ── Sim timer ──────────────────────────────────────────────────────────────
+
+export type SimTime = {
+  currentDay: number;
+  dayLabel: string;
+  msToDayEnd: number;
+  weekNumber: number;
+  paused: boolean;
+  totalDayMs: number;
+};
+
 // ── Title system ───────────────────────────────────────────────────────────
 
 export type TitleId =
@@ -276,6 +331,16 @@ export type Member = {
   revealSeen?: boolean;
   /** Per-member objective progress */
   objectives?: DemoObjective[];
+  /** Nutrition goal assigned at classroom session start */
+  nutritionGoalType?: NutritionGoalType;
+  /** Cumulative protein logged this week (grams) */
+  weeklyProtein?: number;
+  /** Cumulative fiber logged this week (grams) */
+  weeklyFiber?: number;
+  /** Per-member fiber daily target (mirrors goal config) */
+  fiberTarget?: number;
+  /** Timestamp when current competition period started (ms) */
+  periodStartAt?: number;
 };
 
 export type Squad = {
@@ -358,6 +423,22 @@ export type Session = {
   lobbyMemberIds?: string[];
   /** Session-wide chat messages visible to all participants */
   globalMessages?: ChatMessage[];
+  /** Duration of one simulated day in ms (default 120_000) */
+  simDayDurationMs?: number;
+  /** Wall-clock ms when the current sim day started (adjusted for pauses) */
+  simDayStartAt?: number;
+  /** Current simulated day index (1–7) */
+  simCurrentDay?: number;
+  /** Current simulated week number */
+  simWeekNumber?: number;
+  /** True while the sim timer is paused */
+  simPaused?: boolean;
+  /** Wall-clock ms when pause began */
+  simPausedAt?: number;
+  /** Total ms accumulated in paused state this day */
+  simTotalPausedMs?: number;
+  /** Tracks which day-start meal inserts have already fired { dayKey: true } */
+  simDayMealsInserted?: Record<string, boolean>;
 };
 
 export type SquadView = {
@@ -381,6 +462,10 @@ export type SquadView = {
     competitiveOptOut?: boolean;
     equippedTitle?: TitleId | null;
     unlockedTitles?: TitleId[];
+    nutritionGoalType?: NutritionGoalType;
+    weeklyProtein?: number;
+    weeklyFiber?: number;
+    fiberTarget?: number;
   }>;
   weeklyGoalDays: number;
   weeklyGoalTarget: number;
@@ -428,6 +513,8 @@ export type SquadView = {
   myObjectives?: DemoObjective[];
   /** Names of members currently in the lobby */
   lobbyMembers?: string[];
+  /** Sim timer state for classroom sessions */
+  simTime?: SimTime;
 };
 
 export type LiveSquadCard = {

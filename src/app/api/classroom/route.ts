@@ -4,6 +4,11 @@ import {
   markRevealSeen,
   completeObjective,
   getLobbyState,
+  pauseSimTimer,
+  resumeSimTimer,
+  extendSimDay,
+  advanceSimDay,
+  setSimDayDuration,
 } from "@/lib/session-store";
 import { NextResponse } from "next/server";
 
@@ -34,6 +39,7 @@ export async function POST(request: Request) {
       sessionCode: string;
       memberId?: string;
       objectiveId?: string;
+      durationMs?: number;
     };
     const { action, sessionCode } = body;
 
@@ -57,6 +63,20 @@ export async function POST(request: Request) {
         }
         const state = completeObjective(sessionCode, body.memberId, body.objectiveId);
         return NextResponse.json(state);
+      }
+      case "sim-pause":
+        return NextResponse.json(pauseSimTimer(sessionCode));
+      case "sim-resume":
+        return NextResponse.json(resumeSimTimer(sessionCode));
+      case "sim-extend-30":
+        return NextResponse.json(extendSimDay(sessionCode, 30_000));
+      case "sim-extend-60":
+        return NextResponse.json(extendSimDay(sessionCode, 60_000));
+      case "sim-next-day":
+        return NextResponse.json(advanceSimDay(sessionCode));
+      case "sim-set-duration": {
+        if (!body.durationMs) return NextResponse.json({ error: "durationMs required" }, { status: 400 });
+        return NextResponse.json(setSimDayDuration(sessionCode, body.durationMs));
       }
       default:
         return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
