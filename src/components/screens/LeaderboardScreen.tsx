@@ -206,9 +206,7 @@ export function LeaderboardScreen() {
                   <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">
                     {m.nutritionGoalType === "fiber"
                       ? `${m.weeklyFiber ?? 0}g fiber`
-                      : m.nutritionGoalType === "balanced"
-                        ? `P ${m.weeklyProtein ?? 0}g`
-                        : `${m.weeklyProtein ?? m.personalProtein}g`}
+                      : `${m.weeklyProtein ?? m.personalProtein}g`}
                   </p>
                 </div>
               </div>

@@ -48,7 +48,7 @@ export function LogMealScreen() {
   if (!you) return null;
 
   const goalType = you.nutritionGoalType;
-  const showFiber = goalType === "fiber" || goalType === "balanced";
+  const showFiber = goalType === "fiber";
   const goalCfg = goalType ? NUTRITION_GOALS[goalType] : null;
   const projected = you.personalProtein + protein;
   const willComplete = !you.goalDayComplete && projected >= you.proteinTarget;
