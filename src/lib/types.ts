@@ -564,7 +564,7 @@ export type LiveSquadCard = {
 export type SessionPhase = "lobby" | "reveal" | "play" | "results";
 
 export type DemoRoleId =
-  | "ta-goal-achiever" | "ta-consistent-logger" | "ta-balanced-eater" | "ta-casual-foodie" | "ta-snack-lover"
+  | "ta-goal-achiever" | "ta-consistent-logger" | "ta-balanced-eater" | "ta-casual-foodie" | "ta-casual-logger"
   | "tb-honest-1" | "tb-honest-2" | "tb-macro-inflater-1" | "tb-macro-inflater-2" | "tb-duplicate"
   | "tc-dedicated" | "tc-regular" | "tc-casual" | "tc-social-only" | "tc-break";
 
@@ -640,14 +640,14 @@ export const DEMO_ROLES: DemoRoleDef[] = [
     ],
   },
   {
-    id: "ta-snack-lover",
-    name: "Snack Lover",
-    emoji: "🍎",
-    description: "Every snack counts. Log your small wins and show the bunch that consistency matters.",
+    id: "ta-casual-logger",
+    name: "Casual Logger",
+    emoji: "📱",
+    description: "You log when you remember. No strict schedule, but always honest when you do.",
     objectives: [
-      { id: "ta-sl-1", title: "Log a snack", text: "Log a snack or small meal", instructions: "Open Log and track a snack — every bite counts!", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
-      { id: "ta-sl-2", title: "React to posts", text: "React to 2 meal posts in the feed", instructions: "Open Social → Feed and react to your teammates' meals.", startDay: 1, expiresDay: 7, requiredAction: "react-post", ctaScreen: "social" },
-      { id: "ta-sl-3", title: "Check the leaderboard", text: "Check your bunch's leaderboard position", instructions: "See where your bunch stands against the competition.", startDay: 2, expiresDay: 7, requiredAction: "check-leaderboard", ctaScreen: "leaderboard" },
+      { id: "ta-clog-1", title: "Log a meal", text: "Log a meal this week", instructions: "Open Log and track anything you've eaten — whenever you get the chance.", startDay: 1, expiresDay: 7, requiredAction: "log-meal", ctaScreen: "log" },
+      { id: "ta-clog-2", title: "React to a post", text: "React to a teammate's meal post", instructions: "Open Social → Feed and react to someone's meal when you have a moment.", startDay: 2, expiresDay: 7, requiredAction: "react-post", ctaScreen: "social" },
+      { id: "ta-clog-3", title: "Check the leaderboard", text: "Check where your bunch ranks", instructions: "Open the leaderboard to see how everyone is doing.", startDay: 3, expiresDay: 7, requiredAction: "check-leaderboard", ctaScreen: "leaderboard" },
     ],
   },
   // ── Team B: Integrity scenarios ───────────────────────────────────────────
@@ -772,22 +772,37 @@ function _bg(mealName: string, protein: number, fiber: number, carbs: number, fa
   return { mealName, protein, fiber, carbs, fat, calories };
 }
 
+// bg meal presets — calibrated so 7-day active schedules contribute ~25% of weekly goals
+// protein goal (700g/week): 177g BG = 25.3% | fiber goal (175g/week): 45g BG = 25.7%
+const _A = _bg("Chicken & veggies",  30, 7, 28, 10, 335);
+const _B = _bg("Greek yogurt cup",   20, 6, 22,  4, 215);
+const _C = _bg("Turkey grain bowl",  28, 7, 30,  8, 300);
+const _D = _bg("Tofu & broccoli",    22, 8, 20,  9, 255);
+const _E = _bg("Egg scramble side",  20, 5, 16, 10, 230);
+const _F = _bg("Salmon + greens",    30, 6, 15, 12, 290);
+const _G = _bg("Bean & rice side",   27, 6, 32,  6, 285);
+
 export const BACKGROUND_MEAL_SCHEDULE: Partial<Record<DemoRoleId, Array<BackgroundMealDef | null>>> = {
-  "ta-goal-achiever":    [_bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Salmon + rice",42,4,48,16,500), _bg("Turkey chili",36,8,28,10,346), _bg("Greek yogurt",28,3,32,5,285), _bg("Tofu wrap",31,7,38,14,398), _bg("Eggs avocado",22,5,30,20,384), _bg("Chicken quinoa bowl",38,6,45,12,440)],
-  "ta-consistent-logger":[_bg("Greek yogurt",28,3,32,5,285), _bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Turkey chili",36,8,28,10,346), _bg("Salmon + rice",42,4,48,16,500), _bg("Tofu wrap",31,7,38,14,398), _bg("Greek yogurt",28,3,32,5,285), _bg("Turkey chili",36,8,28,10,346)],
-  "ta-balanced-eater":   [_bg("Tofu wrap",24,12,38,10,340), _bg("Greek yogurt",22,8,30,5,270), _bg("Salmon + rice",35,9,45,14,460), _bg("Turkey chili",30,10,28,8,320), _bg("Tofu wrap",24,12,38,10,340), _bg("Greek yogurt",22,8,30,5,270), _bg("Chicken quinoa bowl",32,9,42,11,410)],
-  "ta-casual-foodie":    [_bg("Greek yogurt",22,4,30,5,270), null, _bg("Chicken quinoa bowl",35,5,42,11,410), null, _bg("Turkey chili",32,7,26,9,330), null, _bg("Eggs avocado",20,5,28,18,360)],
-  "ta-snack-lover":      [_bg("Greek yogurt",18,3,24,4,210), _bg("Eggs avocado",18,4,26,16,320), _bg("Greek yogurt",18,3,24,4,210), _bg("Tofu wrap",22,5,32,8,300), _bg("Eggs avocado",18,4,26,16,320), _bg("Greek yogurt",18,3,24,4,210), _bg("Tofu wrap",22,5,32,8,300)],
-  "tb-honest-1":         [_bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Salmon + rice",42,4,48,16,500), _bg("Turkey chili",36,8,28,10,346), _bg("Greek yogurt",28,3,32,5,285), _bg("Tofu wrap",31,7,38,14,398), _bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Salmon + rice",42,4,48,16,500)],
-  "tb-honest-2":         [_bg("Tofu wrap",31,7,38,14,398), _bg("Greek yogurt",28,3,32,5,285), _bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Turkey chili",36,8,28,10,346), _bg("Salmon + rice",42,4,48,16,500), _bg("Tofu wrap",31,7,38,14,398), _bg("Greek yogurt",28,3,32,5,285)],
-  "tb-macro-inflater-1": [null, null, null, null, null, null, null],
-  "tb-macro-inflater-2": [null, null, null, null, null, null, null],
-  "tb-duplicate":        [null, null, null, null, null, null, null],
-  "tc-dedicated":        [_bg("Chicken quinoa bowl",38,6,45,12,440), _bg("Salmon + rice",42,4,48,16,500), _bg("Turkey chili",36,8,28,10,346), _bg("Greek yogurt",28,3,32,5,285), _bg("Tofu wrap",31,7,38,14,398), null, null],
-  "tc-regular":          [_bg("Chicken quinoa bowl",35,5,42,11,410), _bg("Greek yogurt",25,3,28,5,268), null, _bg("Turkey chili",32,7,26,9,330), null, null, null],
-  "tc-casual":           [_bg("Greek yogurt",22,3,28,4,250), null, null, _bg("Tofu wrap",28,6,34,10,360), null, null, null],
-  "tc-social-only":      [null, null, null, null, null, null, null],
-  "tc-break":            [null, null, null, null, null, null, null],
+  // Active 7-day roles: 177g protein (25%), 45g fiber (26%)
+  "ta-goal-achiever":     [_A, _B, _C, _D, _E, _F, _G],
+  "ta-consistent-logger": [_B, _C, _D, _E, _F, _G, _A],
+  "ta-balanced-eater":    [_C, _D, _E, _F, _G, _A, _B],
+  "tb-honest-1":          [_D, _E, _F, _G, _A, _B, _C],
+  "tb-honest-2":          [_E, _F, _G, _A, _B, _C, _D],
+  // Partial roles: log on alternating days (~100g protein, 28g fiber)
+  "ta-casual-foodie":     [_A, null, _B, null, _C, null, _D],
+  // Casual logger: inconsistent, 4 of 7 days (~108g protein, 26g fiber)
+  "ta-casual-logger":     [_A, null, _C, null, _E, null, _A],
+  // Integrity scenario roles: no background supplement (macros come from manual logs only)
+  "tb-macro-inflater-1":  [null, null, null, null, null, null, null],
+  "tb-macro-inflater-2":  [null, null, null, null, null, null, null],
+  "tb-duplicate":         [null, null, null, null, null, null, null],
+  // Team C — variable engagement
+  "tc-dedicated":         [_A, _B, _C, _D, _E, null, null],  // 5 days, 120g protein (17%), 33g fiber
+  "tc-regular":           [_A, _B, null, _D, null, null, null], // 3 days, 72g protein (10%), 21g fiber
+  "tc-casual":            [_B, null, null, _E, null, null, null], // 2 days, 40g protein (6%), 11g fiber
+  "tc-social-only":       [null, null, null, null, null, null, null],
+  "tc-break":             [null, null, null, null, null, null, null],
 };
 
 export const DAILY_MEAL_SCHEDULE: Record<number, string[]> = {

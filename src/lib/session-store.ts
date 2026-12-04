@@ -818,6 +818,7 @@ export function logMeal(input: {
   }
 
   // Daily meal limit for classroom demo sessions
+  let isFirstManualMeal = false;
   if (member.demoRoleId && session.simCurrentDay) {
     const today = session.simCurrentDay;
     if ((member.lastMealCountDay ?? 0) !== today) {
@@ -827,6 +828,7 @@ export function logMeal(input: {
     if ((member.dailyMealCount ?? 0) >= 2) {
       throw new Error("Daily meal limit reached — you can log 2 meals per simulated day.");
     }
+    isFirstManualMeal = (member.dailyMealCount ?? 0) === 0;
     member.dailyMealCount = (member.dailyMealCount ?? 0) + 1;
   }
 
@@ -1000,6 +1002,11 @@ export function logMeal(input: {
   });
   if (justShared) {
     autoCompleteObjectives(member, "meal-shared", { currentDay: session.simCurrentDay });
+  }
+
+  // Unlock the day's background meal after the first manual log
+  if (isFirstManualMeal && session.simCurrentDay) {
+    tryInsertBgMeal(session, member, session.simCurrentDay);
   }
 
   touch(session);
@@ -2870,36 +2877,34 @@ function computeObjectiveStatus(
   return "available";
 }
 
-function insertBackgroundMeals(session: Session, day: number) {
-  const dayIdx = day - 1;
-  for (const member of Object.values(session.members)) {
-    if (member.isBot || !member.squadId || !member.demoRoleId) continue;
-    const schedule = BACKGROUND_MEAL_SCHEDULE[member.demoRoleId];
-    if (!schedule) continue;
-    const bgMeal: BackgroundMealDef | null = schedule[dayIdx] ?? null;
-    if (!bgMeal) continue;
-    const key = `bg-${member.id}-day${day}`;
-    if (session.simDayMealsInserted?.[key]) continue;
-    if (!session.simDayMealsInserted) session.simDayMealsInserted = {};
-    session.simDayMealsInserted[key] = true;
-    const isFiberGoal = (member.nutritionGoalType ?? "protein") === "fiber";
-    // Always track protein for everyone
-    member.personalProtein = (member.personalProtein ?? 0) + bgMeal.protein;
-    member.weeklyProtein = (member.weeklyProtein ?? 0) + bgMeal.protein;
-    // Track fiber for everyone; only counts toward goal for fiber-goal users
-    member.weeklyFiber = (member.weeklyFiber ?? 0) + bgMeal.fiber;
-    if (bgMeal.fiber > 0) {
-      member.personalFiber = (member.personalFiber ?? 0) + bgMeal.fiber;
-    }
-    member.backgroundMealCount = (member.backgroundMealCount ?? 0) + 1;
-    if (!member.goalDayComplete) {
-      const goalHit = isFiberGoal
-        ? (member.personalFiber ?? 0) >= (member.fiberTarget ?? NUTRITION_GOALS.fiber.dailyFiberTarget)
-        : member.personalProtein >= member.proteinTarget;
-      if (goalHit) {
-        member.goalDayComplete = true;
-        member.goalDaysDone = (member.goalDaysDone ?? 0) + 1;
-      }
+/** Insert the scheduled background meal for one member on a given sim day, if any.
+ *  Called after the member's first manual meal log of the day — never at day start. */
+function tryInsertBgMeal(session: Session, member: Member, day: number) {
+  if (!member.demoRoleId) return;
+  const schedule = BACKGROUND_MEAL_SCHEDULE[member.demoRoleId];
+  if (!schedule) return;
+  const bgMeal: BackgroundMealDef | null = schedule[day - 1] ?? null;
+  if (!bgMeal) return;
+  const key = `bg-${member.id}-day${day}`;
+  if (!session.simDayMealsInserted) session.simDayMealsInserted = {};
+  if (session.simDayMealsInserted[key]) return;
+  session.simDayMealsInserted[key] = true;
+
+  const isFiberGoal = (member.nutritionGoalType ?? "protein") === "fiber";
+  member.personalProtein = (member.personalProtein ?? 0) + bgMeal.protein;
+  member.weeklyProtein = (member.weeklyProtein ?? 0) + bgMeal.protein;
+  member.weeklyFiber = (member.weeklyFiber ?? 0) + bgMeal.fiber;
+  if (bgMeal.fiber > 0) {
+    member.personalFiber = (member.personalFiber ?? 0) + bgMeal.fiber;
+  }
+  member.backgroundMealCount = (member.backgroundMealCount ?? 0) + 1;
+  if (!member.goalDayComplete) {
+    const goalHit = isFiberGoal
+      ? (member.personalFiber ?? 0) >= (member.fiberTarget ?? NUTRITION_GOALS.fiber.dailyFiberTarget)
+      : member.personalProtein >= member.proteinTarget;
+    if (goalHit) {
+      member.goalDayComplete = true;
+      member.goalDaysDone = (member.goalDaysDone ?? 0) + 1;
     }
   }
 }
@@ -3023,7 +3028,6 @@ export function advanceSimDay(sessionCode: string): { ok: boolean; simTime: SimT
     }
   }
 
-  insertBackgroundMeals(session, newDay);
   logFacilitatorEvent(session, "sim-next-day", `Advanced to day ${session.simCurrentDay}`);
   touch(session);
   return { ok: true, simTime: getSimTime(session) };
@@ -3038,7 +3042,7 @@ export function setSimDayDuration(sessionCode: string, durationMs: number): { ok
 }
 
 const TEAM_ROLES: DemoRoleId[][] = [
-  ["ta-goal-achiever", "ta-consistent-logger", "ta-balanced-eater", "ta-casual-foodie", "ta-snack-lover"],
+  ["ta-goal-achiever", "ta-consistent-logger", "ta-balanced-eater", "ta-casual-foodie", "ta-casual-logger"],
   ["tb-honest-1", "tb-honest-2", "tb-macro-inflater-1", "tb-macro-inflater-2", "tb-duplicate"],
   ["tc-dedicated", "tc-regular", "tc-casual", "tc-social-only", "tc-break"],
 ];
@@ -3119,7 +3123,6 @@ export function startClassroomSession(sessionCode: string): FacilitatorBoard {
   session.competitionFinalized = false;
   session.firstPlaceSquadIds = [];
   initSimTimer(session);
-  insertBackgroundMeals(session, 1);
   logFacilitatorEvent(session, "classroom-start", `${allIds.length} players assigned to teams`);
   touch(session);
   return getFacilitatorBoard(sessionCode);
