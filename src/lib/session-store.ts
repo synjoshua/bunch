@@ -734,6 +734,7 @@ export function sendGlobalChat(sessionCode: string, memberId: string, text: stri
   };
   session.globalMessages.push(msg);
   if (session.globalMessages.length > 200) session.globalMessages = session.globalMessages.slice(-200);
+  autoCompleteObjectives(member, "chat-sent");
   touch(session);
   return session.globalMessages;
 }
@@ -911,6 +912,15 @@ export function logMeal(input: {
     isFlaggedMeal: isFlagged,
   });
 
+  autoCompleteObjectives(member, "meal-logged", {
+    protein,
+    hasPhoto: !!(input.imageDataUrl?.startsWith("data:") || input.imageDataUrl?.startsWith("http")),
+    goalComplete: justCompletedGoal,
+  });
+  if (justShared) {
+    autoCompleteObjectives(member, "meal-shared");
+  }
+
   touch(session);
   return getMemberState(session.code, member.id);
 }
@@ -947,6 +957,7 @@ export function shareIdea(sessionCode: string, memberId: string) {
     kind: "meal",
   });
   applyTeamProgressBoost(squad, session, { justShared: true });
+  autoCompleteObjectives(member, "meal-shared");
   touch(session);
   return getMemberState(session.code, memberId);
 }
@@ -1211,6 +1222,7 @@ export function postChat(input: {
   member.lastSeenAt = Date.now();
 
   checkAndAwardTitles(session, squad, member, { justSentChat: true });
+  autoCompleteObjectives(member, "chat-sent");
 
   touch(session);
   return getMemberState(session.code, member.id);
@@ -1606,6 +1618,7 @@ export function reactToPost(input: {
     msg.reactions[input.emoji] = [...reactors, input.memberId];
     member.reactionsGiven = (member.reactionsGiven ?? 0) + 1;
     checkAndAwardTitles(session, squad, member, { justReacted: true });
+    autoCompleteObjectives(member, "post-reacted");
   }
 
   touch(session);
@@ -2900,6 +2913,48 @@ export function markRevealSeen(sessionCode: string, memberId: string) {
 
   touch(session);
   return getMemberState(session.code, memberId);
+}
+
+/** Auto-complete objectives based on what just happened. */
+function autoCompleteObjectives(
+  member: Member,
+  trigger: "meal-logged" | "chat-sent" | "post-reacted" | "meal-shared" | "quest-viewed" | "leaderboard-viewed",
+  ctx: { protein?: number; hasPhoto?: boolean; goalComplete?: boolean } = {},
+) {
+  if (!member.objectives) return;
+  for (const obj of member.objectives) {
+    if (obj.done) continue;
+    switch (obj.id) {
+      case "log-meal":
+        if (trigger === "meal-logged") {
+          // Some objective texts require 30g+ protein
+          const needs30 = obj.text.includes("30g");
+          obj.done = needs30 ? (ctx.protein ?? 0) >= 30 : true;
+        }
+        break;
+      case "add-photo":
+        if (trigger === "meal-logged" && ctx.hasPhoto) obj.done = true;
+        break;
+      case "share-plate":
+        if (trigger === "meal-shared") obj.done = true;
+        break;
+      case "hit-goal":
+        if (trigger === "meal-logged" && ctx.goalComplete) obj.done = true;
+        break;
+      case "send-chat":
+        if (trigger === "chat-sent") obj.done = true;
+        break;
+      case "react-post":
+        if (trigger === "post-reacted") obj.done = true;
+        break;
+      case "check-scores":
+        if (trigger === "leaderboard-viewed") obj.done = true;
+        break;
+      case "check-quest":
+        if (trigger === "quest-viewed") obj.done = true;
+        break;
+    }
+  }
 }
 
 /** Tick an objective as done and return updated member state. */
