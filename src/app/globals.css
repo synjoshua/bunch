@@ -55,6 +55,7 @@
 html,
 body {
   min-height: 100%;
+  overflow-x: hidden;
 }
 
 body {
@@ -123,6 +124,15 @@ body {
   scrollbar-width: none;
 }
 
+/* Mobile-only: push content below status bar / Dynamic Island */
+@supports (padding-top: env(safe-area-inset-top)) {
+  @media (max-width: 899px) {
+    .phone-scroll {
+      padding-top: env(safe-area-inset-top);
+    }
+  }
+}
+
 .phone-scroll::-webkit-scrollbar {
   display: none;
 }
@@ -146,7 +156,7 @@ body {
 }
 
 .phone-shell:has(.phone-nav) .phone-scroll {
-  padding-bottom: 72px;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Chat fills the phone shell; messages scroll inside */

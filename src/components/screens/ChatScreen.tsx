@@ -38,7 +38,7 @@ export function ChatScreen() {
 
   return (
     <div className="absolute inset-0 z-20 flex flex-col bg-[#12101c] animate-rise">
-      <header className="shrink-0 border-b border-white/8 px-4 pb-3 pt-5">
+      <header className="shrink-0 border-b border-white/8 px-4 pb-3" style={{ paddingTop: "max(1.25rem, env(safe-area-inset-top))" }}>
         <div className="flex items-center gap-3">
           <button
             type="button"

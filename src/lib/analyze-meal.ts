@@ -41,7 +41,7 @@ function demoEstimate(imageDataUrl: string): MealMacros {
     calories: clamp(calories, 180, 750),
     confidence: "medium",
     source: "demo",
-    note: "Demo estimate — add OPENAI_API_KEY on Railway for real vision AI.",
+    note: "Quick estimate based on your photo — tweak any numbers if needed.",
   };
 }
 
@@ -117,7 +117,7 @@ export async function analyzeMealPhoto(imageDataUrl: string): Promise<MealMacros
       console.error("OpenAI vision failed", res.status, errText.slice(0, 300));
       return {
         ...demoEstimate(imageDataUrl),
-        note: "AI request failed — using demo estimate. Check OPENAI_API_KEY.",
+        note: "Couldn't read the photo — here's a quick estimate to get you started.",
       };
     }
 
@@ -129,7 +129,7 @@ export async function analyzeMealPhoto(imageDataUrl: string): Promise<MealMacros
     if (!parsed) {
       return {
         ...demoEstimate(imageDataUrl),
-        note: "AI returned an unexpected shape — using demo estimate.",
+        note: "Couldn't read the macros clearly — here's an estimate based on your photo.",
       };
     }
 
@@ -142,7 +142,7 @@ export async function analyzeMealPhoto(imageDataUrl: string): Promise<MealMacros
     console.error(err);
     return {
       ...demoEstimate(imageDataUrl),
-      note: "AI unreachable — using demo estimate.",
+      note: "Having trouble connecting — here's an estimate based on your photo.",
     };
   }
 }

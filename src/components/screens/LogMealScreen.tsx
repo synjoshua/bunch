@@ -172,7 +172,7 @@ export function LogMealScreen() {
           {aiNote ? (
             <p className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs leading-relaxed text-[var(--ink-muted)]">
               <span className="font-bold text-[var(--lime)]">
-                {aiSource === "ai" ? "AI" : "Demo AI"}:{" "}
+                {aiSource === "ai" ? "✦ AI:" : "✦"}{" "}
               </span>
               {aiNote}
             </p>
