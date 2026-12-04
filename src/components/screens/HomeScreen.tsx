@@ -78,49 +78,32 @@ function resolveHeroState(you: Member, squad: SquadView): HeroStateId {
 
 function DefaultHero({ you, onLog }: { you: Member; onLog: () => void }) {
   return (
-    <div
-      className="overflow-hidden rounded-[var(--radius-xl)]"
-      style={{ background: "var(--lavender-soft)" }}
-    >
-      <div className="flex min-h-[148px] items-stretch">
-        <div className="flex flex-1 flex-col justify-between p-5">
-          <div>
-            <h2
-              className="font-display text-[1.5rem] leading-[1.1]"
-              style={{ color: "#17151f" }}
-            >
-              What&apos;s on<br />your plate?
-            </h2>
-            <p className="mt-1.5 text-xs" style={{ color: "#5a4f72" }}>
-              Anything goes. Homemade,<br />takeout, a snack—share it!
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onLog}
-            className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-sm font-extrabold"
-            style={{ background: "var(--lime)", color: "#17151f" }}
-          >
-            <Camera className="h-3.5 w-3.5" strokeWidth={2.5} />
-            {you.mealLogged ? "Log another" : "Log a meal"}
-          </button>
+    <div className="relative overflow-hidden rounded-[var(--radius-xl)]" style={{ minHeight: 160 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={FOOD_SHOTS[0]}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover"
+        style={{ filter: "blur(2px) brightness(0.45)", transform: "scale(1.05)" }}
+      />
+      <div className="relative flex flex-col justify-between p-5" style={{ minHeight: 160 }}>
+        <div>
+          <h2 className="text-[1.5rem] font-extrabold leading-[1.1] text-white">
+            What&apos;s on<br />your plate?
+          </h2>
+          <p className="mt-1.5 text-xs text-white/70">
+            Anything goes. Homemade, takeout, a snack—share it!
+          </p>
         </div>
-        <div className="flex w-[118px] flex-col gap-0.5 p-0.5 pl-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={FOOD_SHOTS[0]}
-            alt=""
-            className="w-full flex-1 object-cover"
-            style={{ borderRadius: "0 20px 0 0" }}
-          />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={FOOD_SHOTS[2]}
-            alt=""
-            className="w-full flex-1 object-cover"
-            style={{ borderRadius: "0 0 20px 0" }}
-          />
-        </div>
+        <button
+          type="button"
+          onClick={onLog}
+          className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 text-sm font-extrabold"
+          style={{ background: "var(--lime)", color: "#17151f" }}
+        >
+          <Camera className="h-3.5 w-3.5" strokeWidth={2.5} />
+          {you.mealLogged ? "Log another" : "Log a meal"}
+        </button>
       </div>
     </div>
   );
@@ -561,9 +544,9 @@ export function HomeScreen() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[11px] text-[var(--ink-faint)]">Today&apos;s protein</p>
-              <p className="font-display text-2xl leading-tight text-[var(--ink)]">
+              <p className="text-2xl font-bold leading-tight text-[var(--ink)]">
                 {you.personalProtein}
-                <span className="text-sm text-[var(--ink-muted)]">
+                <span className="text-sm font-normal text-[var(--ink-muted)]">
                   &thinsp;/&thinsp;{you.proteinTarget}g
                 </span>
               </p>
