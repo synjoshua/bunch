@@ -28,9 +28,16 @@ function PlacementBadge({ place }: { place: number }) {
 }
 
 export function LeaderboardScreen() {
-  const { squad, you, sessionCode, goTo } = useBunch();
+  const { squad, you, sessionCode, goTo, completeObjective } = useBunch();
   const [tab, setTab] = useState<Tab>("bunch");
   const [globalSquads, setGlobalSquads] = useState<LiveSquadCard[] | null>(null);
+
+  // Auto-complete the "check-scores" objective on first view
+  useEffect(() => {
+    const obj = you?.objectives?.find((o) => o.id === "check-scores" && !o.done);
+    if (obj) void completeObjective("check-scores");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (tab !== "global") return;

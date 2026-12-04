@@ -15,7 +15,7 @@ import { WaitingRoomScreen } from "@/components/screens/WaitingRoomScreen";
 import { RankBadge } from "@/components/RankBadge";
 import { BunchProvider, useBunch } from "@/lib/bunch-context";
 import { rankFromRp } from "@/lib/types";
-import { Camera, Gift, Home, MessageCircle, Trophy, UserRound } from "lucide-react";
+import { Camera, CheckCircle, Gift, Home, MessageCircle, Trophy, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 function RankUpOverlay() {
@@ -201,6 +201,56 @@ function CompetitionResultOverlay() {
   );
 }
 
+function QuestToast() {
+  const { you } = useBunch();
+  const prevDoneIdsRef = useRef<Set<string>>(new Set());
+  const [toastText, setToastText] = useState<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const objs = you?.objectives ?? [];
+    const nowDone = new Set(objs.filter((o) => o.done).map((o) => o.id));
+    const prev = prevDoneIdsRef.current;
+
+    // Find newly completed objectives this poll cycle
+    for (const id of nowDone) {
+      if (!prev.has(id)) {
+        const obj = objs.find((o) => o.id === id);
+        const label = obj?.text ? obj.text.slice(0, 40) : "Quest";
+        setToastText(label);
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => setToastText(null), 3500);
+        break; // show one at a time
+      }
+    }
+    prevDoneIdsRef.current = nowDone;
+  }, [you?.objectives]);
+
+  if (!toastText) return null;
+
+  return (
+    <div className="absolute left-4 right-4 top-4 z-50 animate-rise">
+      <div
+        className="flex items-center gap-2.5 rounded-2xl px-4 py-3"
+        style={{
+          background: "var(--lime)",
+          boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
+        }}
+      >
+        <CheckCircle className="h-4 w-4 shrink-0 text-[var(--ink-on-bright)]" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--ink-on-bright)]/70">
+            Quest completed
+          </p>
+          <p className="truncate text-sm font-bold text-[var(--ink-on-bright)]">
+            {toastText}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Shell() {
   const { screen, goTo, memberId, squad } = useBunch();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -314,6 +364,7 @@ function Shell() {
           ))}
         </nav>
       ) : null}
+      <QuestToast />
       <CompetitionResultOverlay />
       <RankUpOverlay />
     </div>

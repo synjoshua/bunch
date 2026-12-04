@@ -122,7 +122,7 @@ export const TIER_LABELS: Record<RankTier, string> = {
 };
 
 export const TIER_REWARDS: Record<RankTier, number> = {
-  bronze: 1, silver: 2, gold: 3, platinum: 5, diamond: 8, master: 12,
+  bronze: 0, silver: 2, gold: 3, platinum: 5, diamond: 8, master: 12,
 };
 
 export const BADGE_PATHS: Record<RankTier, string> = {
