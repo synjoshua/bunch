@@ -206,6 +206,8 @@ export type ChatMessage = {
   image?: string;
   mealTitle?: string;
   caption?: string;
+  /** Whether this meal post is shared publicly or kept private to the author */
+  visibility?: "public" | "private";
   protein?: number;
   carbs?: number;
   fat?: number;
@@ -266,6 +268,8 @@ export type Member = {
   titleAnnouncedIds?: string[];
   /** Whether to show Bunch Bot announcements in chat */
   announcementsEnabled?: boolean;
+  /** Whether to include nutrition details on shared meal posts */
+  showNutrition?: boolean;
 };
 
 export type Squad = {

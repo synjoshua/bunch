@@ -411,6 +411,8 @@ function pushMessage(
   if (message.announcementType !== undefined) entry.announcementType = message.announcementType;
   if (message.reactions !== undefined) entry.reactions = message.reactions;
   if (message.authorTitle !== undefined) entry.authorTitle = message.authorTitle;
+  if (message.caption !== undefined) entry.caption = message.caption;
+  if (message.visibility !== undefined) entry.visibility = message.visibility;
   messages.push(entry);
   if (messages.length > 80) {
     squad.messages = messages.slice(-80);
@@ -548,7 +550,9 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     weeklyGoalDays: tableProgressFor(squad, session),
     weeklyGoalTarget: weeklyTargetFor(squad, session),
     mealIdeas: [...squad.mealIdeas].sort((a, b) => b.createdAt - a.createdAt),
-    messages: [...ensureMessages(squad)].sort((a, b) => a.createdAt - b.createdAt),
+    messages: [...ensureMessages(squad)]
+      .filter((m) => !m.visibility || m.visibility === "public" || m.authorId === youId)
+      .sort((a, b) => a.createdAt - b.createdAt),
     questTarget: QUEST_TARGET,
     rankPoints: squad.rankPoints,
     rankRp,
@@ -732,6 +736,7 @@ export function logMeal(input: {
     competitiveCredit: !isFlagged,
     reactions: {},
     authorTitle: member.equippedTitle ?? null,
+    visibility: input.shareToQuest ? "public" : "private",
   });
 
   if (isFlagged) {
@@ -2150,6 +2155,91 @@ function seedScenarioPG(session: Session): ScenarioResult {
   };
 }
 
+/** 02A — Meal variety: active bunch with varied public/private meal posts and reactions. */
+function seedScenario02A(session: Session): ScenarioResult {
+  const squad = createSquad(session);
+  squad.name = "Plate Patrol";
+  squad.rankPoints = 12;
+  squad.rankRp = DEFAULT_RANK_RP;
+  squad.open = true;
+
+  const bots = [
+    { name: "Maya", protein: 115, goalDone: true,  shared: true,  goalDaysDone: 3, colorIdx: 1 },
+    { name: "Leo",  protein: 90,  goalDone: false, shared: true,  goalDaysDone: 2, colorIdx: 2 },
+    { name: "Sam",  protein: 60,  goalDone: false, shared: false, goalDaysDone: 1, colorIdx: 3 },
+  ];
+  bots.forEach((b) => addDemoBot(session, squad, b.name, b));
+
+  const [mayaId, leoId, samId] = squad.memberIds;
+  const maya = session.members[mayaId];
+  const leo = session.members[leoId];
+  const sam = session.members[samId];
+
+  if (maya) {
+    pushMessage(squad, {
+      authorId: maya.id, authorName: maya.name, authorShort: maya.short, authorColor: maya.color,
+      text: "Meal prepped for the week!",
+      kind: "meal",
+      image: SAMPLE_MEALS[0].image, mealTitle: SAMPLE_MEALS[0].name, protein: SAMPLE_MEALS[0].protein,
+      visibility: "public",
+      reactions: { "🔥": [leoId].filter(Boolean) as string[], "👏": [], "😮": [], "❤️": [] },
+      createdAt: Date.now() - 7_200_000,
+    });
+  }
+
+  if (leo) {
+    pushMessage(squad, {
+      authorId: leo.id, authorName: leo.name, authorShort: leo.short, authorColor: leo.color,
+      text: "Morning fuel",
+      kind: "meal",
+      image: SAMPLE_MEALS[1].image, mealTitle: SAMPLE_MEALS[1].name, protein: SAMPLE_MEALS[1].protein,
+      visibility: "public",
+      reactions: { "🔥": [], "👏": [mayaId].filter(Boolean) as string[], "😮": [], "❤️": [] },
+      createdAt: Date.now() - 5_400_000,
+    });
+  }
+
+  if (sam) {
+    // Sam logged privately — only visible to them
+    pushMessage(squad, {
+      authorId: sam.id, authorName: sam.name, authorShort: sam.short, authorColor: sam.color,
+      text: "Quick lunch",
+      kind: "meal",
+      image: SAMPLE_MEALS[2].image, mealTitle: SAMPLE_MEALS[2].name, protein: SAMPLE_MEALS[2].protein,
+      visibility: "private",
+      reactions: {},
+      createdAt: Date.now() - 3_600_000,
+    });
+  }
+
+  if (maya) {
+    pushMessage(squad, {
+      authorId: maya.id, authorName: maya.name, authorShort: maya.short, authorColor: maya.color,
+      text: "Dinner was incredible",
+      kind: "meal",
+      image: SAMPLE_MEALS[3 % SAMPLE_MEALS.length].image,
+      mealTitle: SAMPLE_MEALS[3 % SAMPLE_MEALS.length].name,
+      protein: SAMPLE_MEALS[3 % SAMPLE_MEALS.length].protein,
+      visibility: "public",
+      reactions: {
+        "🔥": [leoId, samId].filter(Boolean) as string[],
+        "👏": [], "😮": [],
+        "❤️": [samId].filter(Boolean) as string[],
+      },
+      createdAt: Date.now() - 1_800_000,
+    });
+  }
+
+  session.demoStarted = true;
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "02A",
+    instructions: `Participants join code "${session.code}". The feed shows public meal posts with reactions. Sam's lunch is logged privately and won't appear in others' feeds.`,
+  };
+}
+
 export function seedScenario(scenarioId: string, sessionCode: string): ScenarioResult {
   resetSession(sessionCode);
   const store = loadStore();
@@ -2171,6 +2261,7 @@ export function seedScenario(scenarioId: string, sessionCode: string): ScenarioR
     case "PE": return seedScenarioPE(session);
     case "PF": return seedScenarioPF(session);
     case "PG": return seedScenarioPG(session);
+    case "02A": return seedScenario02A(session);
     default:
       touch(session);
       return {

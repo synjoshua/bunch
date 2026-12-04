@@ -4,7 +4,7 @@ import { Button, ScreenHeader, SectionCard } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import { fileToMealDataUrl } from "@/lib/image";
 import { ImagePlus, Loader2, Sparkles } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Macros = {
   name: string;
@@ -34,6 +34,13 @@ export function LogMealScreen() {
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [aiSource, setAiSource] = useState<"ai" | "demo" | null>(null);
   const [aiEstimate, setAiEstimate] = useState<number | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => goTo("home"), 1500);
+    return () => clearTimeout(t);
+  }, [saved, goTo]);
 
   if (!you) return null;
 
@@ -90,11 +97,50 @@ export function LogMealScreen() {
     }
   };
 
+  const handleSave = async () => {
+    const ok = await saveMeal({
+      shareToQuest: share && !shareLocked,
+      protein,
+      name,
+      imageDataUrl: photoUrl ?? undefined,
+      carbs,
+      fat,
+      calories,
+    });
+    if (ok) setSaved(true);
+  };
+
+  if (saved) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 px-5 py-20 animate-rise">
+        <div
+          className="flex h-16 w-16 items-center justify-center rounded-full"
+          style={{ background: "var(--lime)" }}
+        >
+          <span className="text-2xl font-bold" style={{ color: "#17151f" }}>✓</span>
+        </div>
+        <div className="text-center">
+          <p className="font-display text-2xl text-[var(--ink)]">Logged!</p>
+          <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
+            {share && !shareLocked ? "Your plate is in the bunch feed." : "Saved to your log."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => goTo("home")}
+          className="mt-2 text-sm font-bold text-[var(--lime)]"
+        >
+          Back to home →
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="px-5 pb-10 pt-6 animate-rise">
       <ScreenHeader
         title="Log your meal"
-        subtitle="Any meal counts — burgers, salads, snacks, all of it."
+        subtitle="Every plate counts, whatever you're eating."
         onBack={() => goTo("home")}
       />
 
@@ -117,10 +163,10 @@ export function LogMealScreen() {
                 <ImagePlus className="h-6 w-6" />
               </span>
               <p className="font-display text-xl text-[var(--ink)]">
-                Add a food photo
+                Add a photo
               </p>
               <p className="text-xs text-[var(--ink-muted)]">
-                AI reads the plate and fills macros
+                Optional · AI fills macros from your photo
               </p>
             </button>
           )}
@@ -256,38 +302,46 @@ export function LogMealScreen() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => !shareLocked && setShare((s) => !s)}
-            disabled={shareLocked}
-            className={`flex w-full items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition ${
-              share && !shareLocked
-                ? "border-[var(--ralli)] bg-[var(--lavender)]"
-                : "border-[var(--line)] bg-[var(--surface)]"
-            } ${shareLocked ? "opacity-60" : ""}`}
-          >
-            <span
-              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
-                share || shareLocked
-                  ? "border-[var(--ralli)] bg-[var(--ralli)] text-white"
-                  : "border-[var(--line)] bg-white"
-              }`}
-            >
-              {(share || shareLocked) && (
-                <span className="text-[11px] font-bold">✓</span>
-              )}
-            </span>
-            <span>
-              <span className="block text-sm font-semibold text-[var(--ink)]">
-                Share photo + macros with your bunch
-              </span>
-              <span className="mt-0.5 block text-xs text-[var(--ink-muted)]">
-                {shareLocked
-                  ? "You already contributed today — one quest post per day."
-                  : "Posts the plate in chat and shared meals."}
-              </span>
-            </span>
-          </button>
+          <div>
+            <span className="text-xs font-semibold text-[var(--ink-faint)]">Visibility</span>
+            {shareLocked ? (
+              <p className="mt-1.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--ink-muted)]">
+                Already shared today — one post per day.
+              </p>
+            ) : (
+              <div className="mt-1.5 flex gap-1 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-1">
+                <button
+                  type="button"
+                  onClick={() => setShare(false)}
+                  className={`flex-1 rounded-xl py-2 text-xs font-semibold transition-colors ${
+                    !share
+                      ? "bg-[var(--card)] text-[var(--ink)] shadow-sm"
+                      : "text-[var(--ink-faint)]"
+                  }`}
+                >
+                  Just me
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShare(true)}
+                  className={`flex-1 rounded-xl py-2 text-xs font-semibold transition-colors ${
+                    share
+                      ? "bg-[var(--ralli)] text-white"
+                      : "text-[var(--ink-faint)]"
+                  }`}
+                >
+                  Share with bunch
+                </button>
+              </div>
+            )}
+            <p className="mt-1.5 text-[11px] text-[var(--ink-faint)]">
+              {shareLocked
+                ? ""
+                : share
+                  ? "Posts your plate to the bunch feed."
+                  : "Only you can see this."}
+            </p>
+          </div>
         </div>
       </SectionCard>
 
@@ -308,29 +362,17 @@ export function LogMealScreen() {
         size="lg"
         variant="lime"
         organic
-        disabled={
-          loading || readingPhoto || analyzing || !name.trim() || !photoUrl
-        }
-        onClick={() =>
-          void saveMeal({
-            shareToQuest: share && !shareLocked,
-            protein,
-            name,
-            imageDataUrl: photoUrl ?? undefined,
-            carbs,
-            fat,
-            calories,
-          })
-        }
+        disabled={loading || readingPhoto || analyzing || !name.trim()}
+        onClick={() => void handleSave()}
       >
         {loading
           ? "Saving…"
           : analyzing
             ? "Waiting on AI…"
-            : "Add protein to my goal"}
+            : "Add to my goal"}
       </Button>
       <p className="mt-3 text-center text-xs text-[var(--ink-faint)]">
-        Protein from the estimate counts toward your bunch goal-day.
+        Protein counts toward your goal-day — photo is optional.
       </p>
     </div>
   );

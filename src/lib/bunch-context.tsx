@@ -63,7 +63,7 @@ type BunchState = {
     carbs?: number;
     fat?: number;
     calories?: number;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   shareExistingIdea: () => Promise<void>;
   sendChat: (text: string) => Promise<void>;
   startNextWeek: () => Promise<void>;
@@ -248,8 +248,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       carbs?: number;
       fat?: number;
       calories?: number;
-    }) => {
-      if (!memberId) return;
+    }): Promise<boolean> => {
+      if (!memberId) return false;
       setLoading(true);
       try {
         const res = await fetch("/api/meal", {
@@ -269,9 +269,10 @@ export function BunchProvider({ children }: { children: ReactNode }) {
         });
         const data = await parseJson(res);
         applyState(data);
-        setScreen("home");
+        return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not save meal");
+        return false;
       } finally {
         setLoading(false);
       }
