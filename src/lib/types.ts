@@ -356,6 +356,8 @@ export type Session = {
   phase?: SessionPhase;
   /** Member IDs waiting in the lobby (not yet assigned to squads) */
   lobbyMemberIds?: string[];
+  /** Session-wide chat messages visible to all participants */
+  globalMessages?: ChatMessage[];
 };
 
 export type SquadView = {

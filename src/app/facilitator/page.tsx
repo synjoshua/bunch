@@ -43,7 +43,7 @@ type Board = {
 
 type LobbyState = {
   sessionCode: string;
-  phase: string;
+  phase: "pre" | "lobby" | "reveal" | "play" | "results";
   lobbyCount: number;
   lobbyNames: string[];
   demoStarted: boolean;
@@ -269,7 +269,7 @@ export default function FacilitatorPage() {
             )}
           </div>
 
-          {lobby?.phase === "lobby" && (
+          {lobby && (
             <div className="mt-3 rounded-[16px] bg-[var(--surface)] px-4 py-3">
               <p className="text-sm font-bold text-[var(--ink)]">
                 {lobby.lobbyCount} player{lobby.lobbyCount === 1 ? "" : "s"} in lobby
@@ -283,7 +283,7 @@ export default function FacilitatorPage() {
           )}
 
           <div className="mt-3 flex flex-wrap gap-2">
-            {(!lobby || (lobby.phase !== "lobby" && lobby.phase !== "reveal" && lobby.phase !== "play")) && (
+            {(!lobby || lobby.phase === "pre" || lobby.phase === "results") && (
               <button
                 type="button"
                 disabled={busy}

@@ -13,31 +13,47 @@ const QUICK = [
   "Who still needs a goal-day?",
 ];
 
+const GLOBAL_QUICK = [
+  "Anyone else hitting their goal today?",
+  "What's the best high-protein meal you've had?",
+  "How's your bunch doing?",
+  "Tips for staying consistent?",
+];
+
 const REACTION_EMOJIS = ["🔥", "👏", "😮", "❤️"];
 
 export function ChatScreen() {
-  const { squad, you, sendChat, loading, goTo, reactToPost } = useBunch();
+  const { squad, you, sendChat, sendGlobalChat, globalMessages, loading, goTo, reactToPost, sessionStats } = useBunch();
   const [draft, setDraft] = useState("");
+  const [tab, setTab] = useState<"bunch" | "global">("bunch");
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [squad?.messages.length]);
+  }, [squad?.messages.length, globalMessages.length, tab]);
 
-  if (!squad || !you) return null;
+  if (!you) return null;
+  if (!squad && tab === "bunch") {
+    // No squad yet (lobby) — force to global
+  }
 
   const onSend = async (text?: string) => {
     const value = (text ?? draft).trim();
     if (!value) return;
     setDraft("");
-    await sendChat(value);
+    if (tab === "global") {
+      await sendGlobalChat(value);
+    } else {
+      await sendChat(value);
+    }
   };
 
-  const people = squad.members.filter((m) => !m.isBot);
+  const people = squad?.members.filter((m) => !m.isBot) ?? [];
   const weekPct = Math.round(
-    (squad.weeklyGoalDays / Math.max(1, squad.weeklyGoalTarget)) * 100,
+    ((squad?.weeklyGoalDays ?? 0) / Math.max(1, squad?.weeklyGoalTarget ?? 1)) * 100,
   );
   const checkedIn = people.filter((m) => m.checkedInToday).length;
+  const totalInSession = sessionStats?.humanCount ?? people.length;
 
   return (
     <div className="absolute inset-0 z-20 flex flex-col bg-[#12101c] animate-rise">
@@ -53,10 +69,12 @@ export function ChatScreen() {
           </button>
           <div className="min-w-0 flex-1">
             <p className="font-display text-xl leading-none text-[var(--ink)]">
-              {squad.name}
+              {tab === "global" ? "Global chat" : (squad?.name ?? "Chat")}
             </p>
             <p className="mt-1 truncate text-[11px] text-[var(--ink-muted)]">
-              Bunch chat · {people.length} classmates
+              {tab === "global"
+                ? `Everyone · ${totalInSession} in session`
+                : `Bunch chat · ${people.length} teammates`}
             </p>
           </div>
           <div className="flex -space-x-2">
@@ -66,40 +84,67 @@ export function ChatScreen() {
           </div>
         </div>
 
-        <div className="mt-3 rounded-[18px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold text-[var(--lime)]">
-              Shared weekly goal
-            </p>
-            <p className="text-xs font-bold text-[var(--ink)]">
-              {squad.weeklyGoalDays}/{squad.weeklyGoalTarget} · {weekPct}%
+        {/* Tab switcher */}
+        <div className="mt-3 flex gap-1 rounded-[18px] border border-[var(--line)] bg-[var(--surface)] p-1">
+          <button
+            type="button"
+            onClick={() => setTab("bunch")}
+            disabled={!squad}
+            className={`flex-1 rounded-[14px] py-1.5 text-xs font-bold transition-colors disabled:opacity-30 ${
+              tab === "bunch" ? "bg-[var(--card)] text-[var(--ink)] shadow-sm" : "text-[var(--ink-faint)]"
+            }`}
+          >
+            {squad?.name ?? "Bunch"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("global")}
+            className={`flex-1 rounded-[14px] py-1.5 text-xs font-bold transition-colors ${
+              tab === "global" ? "bg-[var(--ralli)] text-white shadow-sm" : "text-[var(--ink-faint)]"
+            }`}
+          >
+            Global
+          </button>
+        </div>
+
+        {tab === "bunch" && squad && (
+          <div className="mt-2 rounded-[18px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold text-[var(--lime)]">
+                Shared weekly goal
+              </p>
+              <p className="text-xs font-bold text-[var(--ink)]">
+                {squad.weeklyGoalDays}/{squad.weeklyGoalTarget} · {weekPct}%
+              </p>
+            </div>
+            <ProgressBar
+              className="mt-2 h-2.5"
+              value={squad.weeklyGoalDays}
+              max={Math.max(1, squad.weeklyGoalTarget)}
+              striped
+            />
+            <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">
+              {checkedIn}/{people.length} checked in today · Shared meals{" "}
+              {squad.mealIdeas.length}/{squad.questTarget}
             </p>
           </div>
-          <ProgressBar
-            className="mt-2 h-2.5"
-            value={squad.weeklyGoalDays}
-            max={Math.max(1, squad.weeklyGoalTarget)}
-            striped
-          />
-          <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">
-            {checkedIn}/{people.length} checked in today · Shared meals{" "}
-            {squad.mealIdeas.length}/{squad.questTarget}
-          </p>
-        </div>
+        )}
       </header>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
-        {squad.messages.length === 0 ? (
+        {(tab === "global" ? globalMessages : (squad?.messages ?? [])).length === 0 ? (
           <div className="rounded-[22px] border border-[var(--card-border)] bg-[var(--card)] p-4">
             <p className="text-sm font-semibold text-[var(--ink)]">
-              Start the conversation
+              {tab === "global" ? "Start the class conversation" : "Start the conversation"}
             </p>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              Tap a quick message below or type your own. Meal photos show up here.
+              {tab === "global"
+                ? "Talk with everyone in the session — across all bunches."
+                : "Tap a quick message below or type your own. Meal photos show up here."}
             </p>
           </div>
         ) : (
-          squad.messages.map((msg) => {
+          (tab === "global" ? globalMessages : (squad?.messages ?? [])).map((msg) => {
             // ── Announcement messages ──
             if (msg.announcementType) {
               return (
@@ -289,7 +334,7 @@ export function ChatScreen() {
 
       <div className="chat-composer shrink-0 px-3 pb-[6.25rem] pt-2">
         <div className="mb-2 flex gap-2 overflow-x-auto pb-0.5">
-          {QUICK.map((q) => (
+          {(tab === "global" ? GLOBAL_QUICK : QUICK).map((q) => (
             <button
               key={q}
               type="button"
@@ -310,7 +355,7 @@ export function ChatScreen() {
                 void onSend();
               }
             }}
-            placeholder="Message your bunch…"
+            placeholder={tab === "global" ? "Message everyone…" : "Message your bunch…"}
             maxLength={280}
             className="min-w-0 flex-1 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-3 text-[15px] text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)] focus:border-[var(--ralli)]"
           />

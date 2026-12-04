@@ -15,6 +15,7 @@ import {
   DEFAULT_SESSION_CODE,
   SAMPLE_MEALS,
   rankFromRp,
+  type ChatMessage,
   type DemoObjective,
   type FullRank,
   type Member,
@@ -80,6 +81,8 @@ type BunchState = {
   }) => Promise<MealSaveResult | null>;
   shareExistingIdea: () => Promise<void>;
   sendChat: (text: string) => Promise<void>;
+  sendGlobalChat: (text: string) => Promise<void>;
+  globalMessages: ChatMessage[];
   startNextWeek: () => Promise<void>;
   redeemGift: () => Promise<void>;
   leaveSession: () => void;
@@ -113,6 +116,7 @@ export function BunchProvider({ children }: { children: ReactNode }) {
   const [leaderboardPosition, setLeaderboardPosition] = useState<number | null>(null);
   const [leaderboardTotal, setLeaderboardTotal] = useState<number | null>(null);
   const [rankUpTo, setRankUpTo] = useState<FullRank | null>(null);
+  const [globalMessages, setGlobalMessages] = useState<ChatMessage[]>([]);
   const prevRpRef = useRef<number | null>(null);
 
   const applyState = useCallback(
@@ -123,12 +127,14 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       sessionStats: SessionStats;
       leaderboardPosition?: number | null;
       leaderboardTotal?: number | null;
+      globalMessages?: ChatMessage[];
     }) => {
       setSessionCode(data.sessionCode);
       setYou(data.you);
       setSquad(data.squad);
       setSessionStats(data.sessionStats);
       setMemberId(data.you.id);
+      if (data.globalMessages) setGlobalMessages(data.globalMessages);
       if (data.leaderboardPosition !== undefined) setLeaderboardPosition(data.leaderboardPosition ?? null);
       if (data.leaderboardTotal !== undefined) setLeaderboardTotal(data.leaderboardTotal ?? null);
       setError(null);
@@ -363,6 +369,24 @@ export function BunchProvider({ children }: { children: ReactNode }) {
     [applyState, memberId, sessionCode],
   );
 
+  const sendGlobalChat = useCallback(
+    async (text: string) => {
+      if (!memberId) return;
+      try {
+        const res = await fetch("/api/global-chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionCode, memberId, text }),
+        });
+        const data = await parseJson(res);
+        if (data.globalMessages) setGlobalMessages(data.globalMessages);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not send");
+      }
+    },
+    [memberId, sessionCode],
+  );
+
   const startNextWeek = useCallback(async () => {
     if (!memberId) return;
     setLoading(true);
@@ -518,6 +542,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       saveMeal,
       shareExistingIdea,
       sendChat,
+      sendGlobalChat,
+      globalMessages,
       startNextWeek,
       redeemGift,
       leaveSession,
@@ -546,6 +572,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       saveMeal,
       shareExistingIdea,
       sendChat,
+      sendGlobalChat,
+      globalMessages,
       startNextWeek,
       redeemGift,
       leaveSession,

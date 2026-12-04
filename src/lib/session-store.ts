@@ -626,15 +626,17 @@ export function getMemberState(sessionCode: string, memberId: string) {
 
   const humanCount = Object.keys(session.members).length;
   const squadCount = Object.keys(session.squads).length;
-  const lobbyNames = (session.lobbyMemberIds ?? [])
-    .map((id) => session.members[id]?.name)
-    .filter(Boolean) as string[];
+  // Count unassigned humans directly — covers resumed joins and pre-init members
+  const lobbyNames = Object.values(session.members)
+    .filter((m) => !m.isBot && !m.squadId)
+    .map((m) => m.name);
 
   if (inLobby) {
     return {
       sessionCode: session.code,
       you: member,
       squad: null,
+      globalMessages: session.globalMessages ?? [],
       sessionStats: {
         humanCount,
         squadCount,
@@ -674,6 +676,7 @@ export function getMemberState(sessionCode: string, memberId: string) {
     sessionCode: session.code,
     you: member,
     squad: squadView,
+    globalMessages: session.globalMessages ?? [],
     sessionStats: {
       humanCount,
       squadCount,
@@ -685,6 +688,30 @@ export function getMemberState(sessionCode: string, memberId: string) {
     leaderboardPosition,
     leaderboardTotal,
   };
+}
+
+export function sendGlobalChat(sessionCode: string, memberId: string, text: string): ChatMessage[] {
+  const session = ensureSession(sessionCode);
+  const member = session.members[memberId];
+  if (!member) throw new Error("Member not found.");
+  const trimmed = text.trim().slice(0, 280);
+  if (!trimmed) throw new Error("Message is empty.");
+  if (!session.globalMessages) session.globalMessages = [];
+  const msg: ChatMessage = {
+    id: randomUUID(),
+    authorId: member.id,
+    authorName: member.name,
+    authorShort: member.short,
+    authorColor: member.color,
+    text: trimmed,
+    kind: "chat",
+    createdAt: Date.now(),
+    authorTitle: member.equippedTitle ?? null,
+  };
+  session.globalMessages.push(msg);
+  if (session.globalMessages.length > 200) session.globalMessages = session.globalMessages.slice(-200);
+  touch(session);
+  return session.globalMessages;
 }
 
 export function logMeal(input: {
@@ -736,12 +763,13 @@ export function logMeal(input: {
   }
 
   const mealTitle = input.mealName.trim() || "My plate";
-  const mealImage =
-    input.imageDataUrl &&
-    input.imageDataUrl.startsWith("data:image/") &&
-    input.imageDataUrl.length < 1_200_000
-      ? input.imageDataUrl
-      : SAMPLE_MEALS[0].image;
+  const mealImage = (() => {
+    const d = input.imageDataUrl;
+    if (!d) return SAMPLE_MEALS[0].image;
+    if (d.startsWith("https://") || d.startsWith("http://")) return d;
+    if (d.startsWith("data:image/") && d.length < 1_200_000) return d;
+    return SAMPLE_MEALS[0].image;
+  })();
 
   const carbs = Math.max(0, Math.min(120, Math.round(input.carbs ?? 0)));
   const fat = Math.max(0, Math.min(80, Math.round(input.fat ?? 0)));
@@ -2747,18 +2775,19 @@ export function completeObjective(sessionCode: string, memberId: string, objecti
 /** Get lobby state (names + count) for the waiting room. */
 export function getLobbyState(sessionCode: string): {
   sessionCode: string;
-  phase: SessionPhase;
+  phase: SessionPhase | "pre";
   lobbyCount: number;
   lobbyNames: string[];
   demoStarted: boolean;
 } {
   const session = ensureSession(sessionCode);
-  const lobbyNames = (session.lobbyMemberIds ?? [])
-    .map((id) => session.members[id]?.name)
-    .filter(Boolean) as string[];
+  // Count unassigned humans regardless of how they joined
+  const lobbyNames = Object.values(session.members)
+    .filter((m) => !m.isBot && !m.squadId)
+    .map((m) => m.name);
   return {
     sessionCode: session.code,
-    phase: session.phase ?? "lobby",
+    phase: session.phase ?? "pre",
     lobbyCount: lobbyNames.length,
     lobbyNames,
     demoStarted: isDemoStarted(session),
