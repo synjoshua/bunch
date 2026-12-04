@@ -302,6 +302,23 @@ export type Squad = {
   flaggedMemberIds?: string[];
   /** Fingerprints of images already used this period — duplicate detection */
   usedImageKeys?: string[];
+  /** Member IDs who opted out for the next competition period */
+  futureRosterOptOuts?: string[];
+};
+
+export type FacilitatorAction =
+  | "pause"
+  | "resume"
+  | "start"
+  | "finalize"
+  | "new-period"
+  | "reset";
+
+export type SessionEvent = {
+  id: string;
+  type: string;
+  ts: number;
+  note?: string;
 };
 
 export type Session = {
@@ -321,6 +338,14 @@ export type Session = {
   competitionFinalized?: boolean;
   /** Squad IDs that placed 1st in the last finalized competition */
   firstPlaceSquadIds?: string[];
+  /** True when facilitator has paused the demo */
+  paused?: boolean;
+  /** Log of facilitator actions */
+  eventLog?: SessionEvent[];
+  /** Key required to call the facilitator API endpoints */
+  facilitatorKey?: string;
+  /** True during rehearsal runs — indicates a practice session */
+  rehearsalMode?: boolean;
 };
 
 export type SquadView = {

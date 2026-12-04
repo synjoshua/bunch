@@ -26,6 +26,7 @@ import {
   type MealIdea,
   type Member,
   type Session,
+  type SessionEvent,
   type Squad,
   type SquadView,
   type TitleId,
@@ -2262,6 +2263,8 @@ export function seedScenario(scenarioId: string, sessionCode: string): ScenarioR
     case "PF": return seedScenarioPF(session);
     case "PG": return seedScenarioPG(session);
     case "02A": return seedScenario02A(session);
+    case "06-classroom": return seedClassroomDemo(session);
+    case "06-rehearsal": return seedRehearsalSession(session);
     default:
       touch(session);
       return {
@@ -2271,4 +2274,300 @@ export function seedScenario(scenarioId: string, sessionCode: string): ScenarioR
         instructions: `Session "${key}" reset. Scenario "${scenarioId}" is not yet seeded — participants join fresh.`,
       };
   }
+}
+
+// ── Part 06: Classroom + Rehearsal seeds ──────────────────────────────────
+
+function logFacilitatorEvent(session: Session, type: string, note?: string) {
+  if (!session.eventLog) session.eventLog = [];
+  const entry: SessionEvent = { id: randomUUID(), type, ts: Date.now() };
+  if (note) entry.note = note;
+  session.eventLog.push(entry);
+  if (session.eventLog.length > 50) {
+    session.eventLog = session.eventLog.slice(-50);
+  }
+}
+
+/** 06-classroom — 4 squads × 4 bots, mid-competition state, varied scores. */
+function seedClassroomDemo(session: Session): ScenarioResult {
+  const squadDefs = [
+    {
+      name: "Morning Macros",
+      rankRp: 750,
+      bots: [
+        { name: "Alex",   protein: 130, goalDone: true,  shared: true,  goalDaysDone: 4, colorIdx: 0 },
+        { name: "Jamie",  protein: 115, goalDone: true,  shared: true,  goalDaysDone: 4, colorIdx: 1 },
+        { name: "Taylor", protein: 105, goalDone: false, shared: true,  goalDaysDone: 3, colorIdx: 2 },
+        { name: "Morgan", protein: 95,  goalDone: false, shared: false, goalDaysDone: 3, colorIdx: 3 },
+      ],
+    },
+    {
+      name: "Protein Squad",
+      rankRp: 600,
+      bots: [
+        { name: "Jordan", protein: 120, goalDone: true,  shared: true,  goalDaysDone: 3, colorIdx: 4 },
+        { name: "Casey",  protein: 100, goalDone: false, shared: true,  goalDaysDone: 3, colorIdx: 5 },
+        { name: "Riley",  protein: 85,  goalDone: false, shared: false, goalDaysDone: 2, colorIdx: 6 },
+        { name: "Drew",   protein: 70,  goalDone: false, shared: false, goalDaysDone: 2, colorIdx: 7 },
+      ],
+    },
+    {
+      name: "Goal Getters",
+      rankRp: 450,
+      bots: [
+        { name: "Quinn",   protein: 110, goalDone: true,  shared: true,  goalDaysDone: 3, colorIdx: 0 },
+        { name: "Blake",   protein: 90,  goalDone: false, shared: true,  goalDaysDone: 2, colorIdx: 1 },
+        { name: "Avery",   protein: 75,  goalDone: false, shared: false, goalDaysDone: 2, colorIdx: 2 },
+        { name: "Skyler",  protein: 60,  goalDone: false, shared: false, goalDaysDone: 1, colorIdx: 3 },
+      ],
+    },
+    {
+      name: "Fuel Force",
+      rankRp: 350,
+      bots: [
+        { name: "Reese",   protein: 95,  goalDone: false, shared: true,  goalDaysDone: 2, colorIdx: 4 },
+        { name: "Logan",   protein: 80,  goalDone: false, shared: false, goalDaysDone: 2, colorIdx: 5 },
+        { name: "Cameron", protein: 65,  goalDone: false, shared: false, goalDaysDone: 1, colorIdx: 6 },
+        { name: "Finley",  protein: 50,  goalDone: false, shared: false, goalDaysDone: 1, colorIdx: 7 },
+      ],
+    },
+  ];
+
+  for (const def of squadDefs) {
+    const squad = createSquad(session);
+    squad.name = def.name;
+    squad.rankRp = def.rankRp;
+    squad.open = false;
+    squad.weeklyProgress = def.bots.reduce((s, b) => s + b.goalDaysDone, 0);
+
+    for (const b of def.bots) {
+      addDemoBot(session, squad, b.name, b);
+    }
+
+    // Add a few meal posts per squad
+    const botIds = [...squad.memberIds];
+    SAMPLE_MEALS.slice(0, Math.min(2, botIds.length)).forEach((meal, i) => {
+      const bot = session.members[botIds[i]];
+      if (!bot) return;
+      pushMessage(squad, {
+        authorId: bot.id, authorName: bot.name, authorShort: bot.short, authorColor: bot.color,
+        text: `Just had ${meal.name}`,
+        kind: "meal", image: meal.image, mealTitle: meal.name, protein: meal.protein,
+        visibility: "public",
+        reactions: { "🔥": botIds.filter((_, j) => j !== i).slice(0, 2) },
+        createdAt: Date.now() - (i + 1) * 1_200_000,
+      });
+    });
+  }
+
+  session.demoStarted = true;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.competitionEndsAt = Date.now() + 4 * 60 * 60 * 1000;
+  session.rehearsalMode = false;
+  logFacilitatorEvent(session, "seed-classroom", "Classroom demo seeded with 4 squads");
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "06-classroom",
+    instructions: `Classroom demo ready on code "${session.code}". 4 bunches of 4 bots are competing. Open /projector?s=${session.code} on the projector and /facilitator?s=${session.code} on your laptop.`,
+  };
+}
+
+/** 06-rehearsal — 2 squads × 4 bots, competition started, one open seat each for participants to join. */
+function seedRehearsalSession(session: Session): ScenarioResult {
+  const squadDefs = [
+    {
+      name: "Test Bunch A",
+      rankRp: DEFAULT_RANK_RP,
+      bots: [
+        { name: "Bot 1", protein: 110, goalDone: true,  shared: true,  goalDaysDone: 3, colorIdx: 0 },
+        { name: "Bot 2", protein: 90,  goalDone: false, shared: true,  goalDaysDone: 2, colorIdx: 1 },
+        { name: "Bot 3", protein: 70,  goalDone: false, shared: false, goalDaysDone: 2, colorIdx: 2 },
+      ],
+    },
+    {
+      name: "Test Bunch B",
+      rankRp: DEFAULT_RANK_RP - 50,
+      bots: [
+        { name: "Bot 4", protein: 100, goalDone: true,  shared: false, goalDaysDone: 3, colorIdx: 3 },
+        { name: "Bot 5", protein: 80,  goalDone: false, shared: false, goalDaysDone: 2, colorIdx: 4 },
+        { name: "Bot 6", protein: 60,  goalDone: false, shared: false, goalDaysDone: 1, colorIdx: 5 },
+      ],
+    },
+  ];
+
+  for (const def of squadDefs) {
+    const squad = createSquad(session);
+    squad.name = def.name;
+    squad.rankRp = def.rankRp;
+    squad.open = true; // leave one seat open per squad
+
+    for (const b of def.bots) {
+      addDemoBot(session, squad, b.name, b);
+    }
+
+    SAMPLE_MEALS.slice(0, 1).forEach((meal) => {
+      const bot = session.members[squad.memberIds[0]];
+      if (!bot) return;
+      pushMessage(squad, {
+        authorId: bot.id, authorName: bot.name, authorShort: bot.short, authorColor: bot.color,
+        text: `Test meal: ${meal.name}`,
+        kind: "meal", image: meal.image, mealTitle: meal.name, protein: meal.protein,
+        visibility: "public",
+        reactions: {},
+        createdAt: Date.now() - 600_000,
+      });
+    });
+  }
+
+  session.demoStarted = true;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.competitionEndsAt = Date.now() + 2 * 60 * 60 * 1000;
+  session.rehearsalMode = true;
+  logFacilitatorEvent(session, "seed-rehearsal", "Rehearsal session seeded with 2 squads");
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "06-rehearsal",
+    instructions: `Rehearsal session ready on code "${session.code}". 2 bunches with an open seat each. Join as a participant to test the full flow, then reset when done.`,
+  };
+}
+
+// ── Facilitator board API ──────────────────────────────────────────────────
+
+export type FacilitatorBoard = {
+  sessionCode: string;
+  demoStarted: boolean;
+  paused: boolean;
+  rehearsalMode: boolean;
+  humanCount: number;
+  botCount: number;
+  squadCount: number;
+  competitionEndsAt?: number;
+  competitionFinalized: boolean;
+  squads: Array<{
+    id: string;
+    name: string;
+    memberCount: number;
+    memberNames: string[];
+    competitiveScore: number;
+    rankLabel: string;
+    rankRp: number;
+    weeklyGoalDays: number;
+    weeklyGoalTarget: number;
+    questCount: number;
+    integrityStatus: string;
+    open: boolean;
+  }>;
+  eventLog: SessionEvent[];
+};
+
+export function getFacilitatorBoard(sessionCode: string, facilitatorKey?: string): FacilitatorBoard {
+  const session = ensureSession(sessionCode);
+  if (session.facilitatorKey && facilitatorKey !== session.facilitatorKey) {
+    throw new Error("Invalid facilitator key");
+  }
+
+  const sortedSquads = Object.values(session.squads).sort((a, b) =>
+    bunchScoreFor(b, session) - bunchScoreFor(a, session),
+  );
+
+  const squads = sortedSquads.map((squad) => {
+    const members = squad.memberIds.map((id) => session.members[id]).filter(Boolean);
+    const humans = members.filter((m) => !m.isBot);
+    const bots = members.filter((m) => m.isBot);
+    const rank = rankFromRp(squad.rankRp ?? DEFAULT_RANK_RP);
+    return {
+      id: squad.id,
+      name: squad.name,
+      memberCount: members.length,
+      memberNames: [
+        ...humans.map((m) => m.name),
+        ...bots.map((m) => `${m.name} (bot)`),
+      ],
+      competitiveScore: bunchScoreFor(squad, session),
+      rankLabel: rank.label,
+      rankRp: squad.rankRp ?? DEFAULT_RANK_RP,
+      weeklyGoalDays: tableProgressFor(squad, session),
+      weeklyGoalTarget: weeklyTargetFor(squad, session),
+      questCount: squad.mealIdeas.length,
+      integrityStatus: squad.integrityStatus ?? "ok",
+      open: squad.open,
+    };
+  });
+
+  const allMembers = Object.values(session.members);
+  return {
+    sessionCode: session.code,
+    demoStarted: isDemoStarted(session),
+    paused: session.paused ?? false,
+    rehearsalMode: session.rehearsalMode ?? false,
+    humanCount: allMembers.filter((m) => !m.isBot).length,
+    botCount: allMembers.filter((m) => m.isBot).length,
+    squadCount: squads.length,
+    competitionEndsAt: session.competitionEndsAt,
+    competitionFinalized: session.competitionFinalized ?? false,
+    squads,
+    eventLog: (session.eventLog ?? []).slice().reverse(),
+  };
+}
+
+export function applyFacilitatorAction(
+  sessionCode: string,
+  action: string,
+  facilitatorKey?: string,
+): FacilitatorBoard {
+  const session = ensureSession(sessionCode);
+  if (session.facilitatorKey && facilitatorKey !== session.facilitatorKey) {
+    throw new Error("Invalid facilitator key");
+  }
+
+  switch (action) {
+    case "pause":
+      session.paused = true;
+      logFacilitatorEvent(session, action);
+      touch(session);
+      break;
+    case "resume":
+      session.paused = false;
+      logFacilitatorEvent(session, action);
+      touch(session);
+      break;
+    case "start":
+      session.demoStarted = true;
+      session.paused = false;
+      session.competitionEndsAt = Date.now() + COMPETITION_DURATION_MS;
+      session.competitionId = randomUUID();
+      session.competitionFinalized = false;
+      logFacilitatorEvent(session, action);
+      touch(session);
+      break;
+    case "finalize":
+      finalizeCompetition(sessionCode);
+      {
+        const s2 = ensureSession(sessionCode);
+        logFacilitatorEvent(s2, action);
+        touch(s2);
+      }
+      break;
+    case "new-period":
+      startNewCompetitionPeriod(sessionCode);
+      {
+        const s2 = ensureSession(sessionCode);
+        logFacilitatorEvent(s2, action);
+        touch(s2);
+      }
+      break;
+    case "reset":
+      resetSession(sessionCode);
+      break;
+    default:
+      throw new Error(`Unknown action: ${action}`);
+  }
+
+  return getFacilitatorBoard(sessionCode, facilitatorKey);
 }

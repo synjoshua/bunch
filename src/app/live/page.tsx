@@ -162,7 +162,20 @@ export default function LivePage() {
               href="/"
               className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-2 text-sm font-semibold text-[var(--ink)]"
             >
-              Open player app
+              Player app
+            </Link>
+            <Link
+              href={`/facilitator?s=${code || "BUNCH"}`}
+              className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-2 text-sm font-semibold text-[var(--ink)]"
+            >
+              Facilitator
+            </Link>
+            <Link
+              href={`/projector?s=${code || "BUNCH"}`}
+              target="_blank"
+              className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-2 text-sm font-semibold text-[var(--ink)]"
+            >
+              Projector ↗
             </Link>
             <button
               type="button"

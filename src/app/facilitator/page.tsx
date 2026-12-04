@@ -1,0 +1,366 @@
+"use client";
+
+import { DEFAULT_SESSION_CODE } from "@/lib/types";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+type SquadRow = {
+  id: string;
+  name: string;
+  memberCount: number;
+  memberNames: string[];
+  competitiveScore: number;
+  rankLabel: string;
+  rankRp: number;
+  weeklyGoalDays: number;
+  weeklyGoalTarget: number;
+  questCount: number;
+  integrityStatus: string;
+  open: boolean;
+};
+
+type EventEntry = {
+  id: string;
+  type: string;
+  ts: number;
+  note?: string;
+};
+
+type Board = {
+  sessionCode: string;
+  demoStarted: boolean;
+  paused: boolean;
+  rehearsalMode: boolean;
+  humanCount: number;
+  botCount: number;
+  squadCount: number;
+  competitionEndsAt?: number;
+  competitionFinalized: boolean;
+  squads: SquadRow[];
+  eventLog: EventEntry[];
+};
+
+function msToTime(ms: number) {
+  if (ms <= 0) return "00:00";
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const s = Math.floor((ms % 60_000) / 1_000);
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+export default function FacilitatorPage() {
+  const [code, setCode] = useState(DEFAULT_SESSION_CODE);
+  const [facilitatorKey, setFacilitatorKey] = useState("");
+  const [board, setBoard] = useState<Board | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [acting, setActing] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const fetchBoard = async (sessionCode: string) => {
+    try {
+      const res = await fetch(
+        `/api/facilitator?session=${encodeURIComponent(sessionCode)}`,
+        facilitatorKey ? { headers: { "x-facilitator-key": facilitatorKey } } : {},
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load");
+      setBoard(data as Board);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load");
+    }
+  };
+
+  useEffect(() => {
+    void fetchBoard(code);
+    const id = setInterval(() => void fetchBoard(code), 3000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, facilitatorKey]);
+
+  const act = async (action: string) => {
+    setActing(action);
+    try {
+      const res = await fetch("/api/facilitator", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(facilitatorKey ? { "x-facilitator-key": facilitatorKey } : {}),
+        },
+        body: JSON.stringify({ sessionCode: code, action }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Action failed");
+      setBoard(data as Board);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Action failed");
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const timeLeft = board?.competitionEndsAt ? board.competitionEndsAt - now : null;
+  const busy = acting !== null;
+
+  return (
+    <main className="live-stage min-h-dvh px-5 py-8 md:px-10 md:py-10">
+      <div className="mx-auto max-w-5xl">
+        {/* Header */}
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-[var(--lime)] px-3 py-1 text-xs font-extrabold text-[var(--ink-on-bright)]">
+                FACILITATOR
+              </span>
+              {board?.rehearsalMode && (
+                <span className="rounded-full border border-[var(--peach)]/60 px-3 py-1 text-xs font-bold text-[var(--peach)]">
+                  REHEARSAL
+                </span>
+              )}
+            </div>
+            <p className="mt-2 font-display text-3xl text-[var(--lime)] md:text-4xl">
+              Dashboard
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              className="w-28 rounded-2xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-sm font-semibold tracking-[0.14em] text-[var(--ink)]"
+              aria-label="Session code"
+            />
+            <input
+              value={facilitatorKey}
+              onChange={(e) => setFacilitatorKey(e.target.value)}
+              placeholder="Facilitator key (optional)"
+              className="w-48 rounded-2xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--ink-muted)]"
+            />
+            <Link
+              href={`/projector?s=${code}`}
+              target="_blank"
+              className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-2 text-sm font-semibold text-[var(--ink)]"
+            >
+              Projector view →
+            </Link>
+            <Link
+              href="/live"
+              className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-2 text-sm font-semibold text-[var(--ink)]"
+            >
+              Live host panel
+            </Link>
+          </div>
+        </div>
+
+        {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+
+        {/* Status bar */}
+        {board && (
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label="People" value={String(board.humanCount + board.botCount)} />
+            <Stat label="Bunches" value={String(board.squadCount)} />
+            <Stat
+              label="Time left"
+              value={
+                board.competitionEndsAt && board.demoStarted
+                  ? timeLeft !== null && timeLeft > 0
+                    ? msToTime(timeLeft)
+                    : "Ended"
+                  : "—"
+              }
+            />
+            <Stat
+              label="Status"
+              value={
+                !board.demoStarted
+                  ? "Waiting"
+                  : board.competitionFinalized
+                    ? "Finalized"
+                    : board.paused
+                      ? "Paused"
+                      : "Live"
+              }
+              highlight={board.demoStarted && !board.paused && !board.competitionFinalized}
+            />
+          </div>
+        )}
+
+        {/* Controls */}
+        <div className="mt-5 rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5">
+          <p className="text-xs font-semibold text-[var(--ink-faint)]">Controls</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {!board?.demoStarted && (
+              <CtrlBtn label="Start demo" action="start" acting={acting} onAct={act} accent />
+            )}
+            {board?.demoStarted && !board.paused && !board.competitionFinalized && (
+              <CtrlBtn label="Pause" action="pause" acting={acting} onAct={act} />
+            )}
+            {board?.paused && (
+              <CtrlBtn label="Resume" action="resume" acting={acting} onAct={act} accent />
+            )}
+            {board?.demoStarted && !board.competitionFinalized && (
+              <CtrlBtn label="Finalize competition" action="finalize" acting={acting} onAct={act} />
+            )}
+            {board?.competitionFinalized && (
+              <CtrlBtn label="New period" action="new-period" acting={acting} onAct={act} />
+            )}
+            <CtrlBtn label="Reset session" action="reset" acting={acting} onAct={act} danger />
+          </div>
+        </div>
+
+        {/* Squad grid */}
+        {board && board.squads.length > 0 && (
+          <>
+            <p className="mt-7 font-display text-xl text-[var(--ink)]">Bunches</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {board.squads.map((sq, idx) => (
+                <div
+                  key={sq.id}
+                  className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-xs font-extrabold text-[var(--ink)]">
+                        {idx + 1}
+                      </span>
+                      <p className="font-display text-lg text-[var(--ink)]">{sq.name}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-[var(--lime)] px-2 py-0.5 text-xs font-bold text-[var(--ink-on-bright)]">
+                      {sq.competitiveScore}pts
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xs text-[var(--ink-faint)]">
+                    {sq.rankLabel} · {sq.weeklyGoalDays}/{sq.weeklyGoalTarget} goal-days
+                    {sq.integrityStatus !== "ok" && (
+                      <span className={`ml-2 font-bold ${sq.integrityStatus === "disqualified" ? "text-red-400" : "text-amber-400"}`}>
+                        · {sq.integrityStatus === "disqualified" ? "DQ'd" : "Under review"}
+                      </span>
+                    )}
+                    {sq.open && <span className="ml-2 text-[var(--lime)]">· Open</span>}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {sq.memberNames.map((name) => (
+                      <span
+                        key={name}
+                        className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--ink)]"
+                      >
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {board && board.squads.length === 0 && (
+          <div className="mt-5 rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-6 text-sm text-[var(--ink-muted)]">
+            No bunches yet. Load a classroom scenario or wait for participants to join at{" "}
+            <strong className="text-[var(--ink)]">/</strong>.
+          </div>
+        )}
+
+        {/* Event log */}
+        {board && board.eventLog.length > 0 && (
+          <div className="mt-7">
+            <p className="font-display text-xl text-[var(--ink)]">Event log</p>
+            <div className="mt-3 rounded-[20px] border border-[var(--card-border)] bg-[var(--card)] px-4 py-3">
+              <div className="space-y-1.5">
+                {board.eventLog.slice(0, 15).map((e) => (
+                  <div key={e.id} className="flex items-baseline justify-between gap-4 text-xs">
+                    <span className="font-semibold text-[var(--ink)]">{e.type}</span>
+                    {e.note && (
+                      <span className="min-w-0 flex-1 truncate text-[var(--ink-muted)]">{e.note}</span>
+                    )}
+                    <span className="shrink-0 text-[var(--ink-faint)]">
+                      {new Date(e.ts).toLocaleTimeString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Footer links */}
+        <div className="mt-8 text-xs text-[var(--ink-faint)]">
+          Projector:{" "}
+          <Link href={`/projector?s=${code}`} target="_blank" className="underline">
+            /projector?s={code}
+          </Link>
+          {" "}· Player app:{" "}
+          <Link href="/" className="underline">
+            /
+          </Link>
+          {" "}· Scenario tool:{" "}
+          <Link href="/scenario" className="underline">
+            /scenario
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  highlight,
+}: {
+  label: string;
+  value: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div className="rounded-[20px] border border-[var(--card-border)] bg-[var(--card)] px-4 py-4">
+      <p className="text-xs font-semibold text-[var(--ink-faint)]">{label}</p>
+      <p
+        className={`mt-1.5 font-display text-2xl ${highlight ? "text-[var(--lime)]" : "text-[var(--ink)]"}`}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function CtrlBtn({
+  label,
+  action,
+  acting,
+  onAct,
+  accent,
+  danger,
+}: {
+  label: string;
+  action: string;
+  acting: string | null;
+  onAct: (a: string) => void;
+  accent?: boolean;
+  danger?: boolean;
+}) {
+  const busy = acting !== null;
+  const active = acting === action;
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => onAct(action)}
+      className={`rounded-full px-5 py-2.5 text-sm font-extrabold disabled:opacity-50 ${
+        danger
+          ? "border border-red-500/40 text-red-400"
+          : accent
+            ? "bg-[var(--lime)] text-[var(--ink-on-bright)]"
+            : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]"
+      }`}
+    >
+      {active ? "…" : label}
+    </button>
+  );
+}

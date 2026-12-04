@@ -103,6 +103,25 @@ const ML_SCENARIOS: ScenarioDef[] = [
   },
 ];
 
+const CL_SCENARIOS: ScenarioDef[] = [
+  {
+    id: "06-classroom",
+    label: "Classroom demo",
+    description:
+      "4 bunches of 4 bots, mid-competition. Open /projector on the classroom display and /facilitator on your laptop.",
+    code: "DEMO-CLASS",
+    color: "#dfff83",
+  },
+  {
+    id: "06-rehearsal",
+    label: "Rehearsal run",
+    description:
+      "2 bunches with 3 bots each, one open seat per squad. Rehearse the full flow before class — join as a participant and test every screen.",
+    code: "DEMO-REHE",
+    color: "#7C74F0",
+  },
+];
+
 const T_SCENARIOS: ScenarioDef[] = [
   {
     id: "PF",
@@ -383,6 +402,43 @@ export default function ScenarioPage() {
                 style={loading === s.id ? { opacity: 0.6 } : undefined}
               >
                 {loading === s.id ? "Loading…" : `Load ${s.id}`}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Part 06 — Classroom + Rehearsal */}
+        <p className="mt-8 font-display text-xl text-[var(--ink)]">Part 06 — Classroom Demo</p>
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">Pre-seeded sessions for live classroom use. Open the projector view on your display.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {CL_SCENARIOS.map((s) => (
+            <div
+              key={s.id}
+              className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold text-[#17151f]"
+                  style={{ background: s.color }}
+                >
+                  06
+                </div>
+                <span className="rounded-full border border-[var(--line)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--ink-faint)]">
+                  {s.code}
+                </span>
+              </div>
+              <p className="mt-3 font-display text-lg text-[var(--ink)]">{s.label}</p>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
+                {s.description}
+              </p>
+              <button
+                type="button"
+                disabled={loading !== null}
+                onClick={() => void loadScenario(s)}
+                className="mt-4 w-full rounded-full bg-[var(--surface)] py-2.5 text-sm font-extrabold text-[var(--ink)] disabled:opacity-50"
+                style={loading === s.id ? { opacity: 0.6 } : undefined}
+              >
+                {loading === s.id ? "Loading…" : `Load ${s.label}`}
               </button>
             </div>
           ))}
