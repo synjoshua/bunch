@@ -893,7 +893,7 @@ export function HomeScreen() {
                   </p>
                   <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
                     {msg.authorId === you.id ? "You" : msg.authorName}
-                    {typeof msg.protein === "number" ? ` · +${msg.protein}g` : ""}
+                    {msg.authorId === you.id && typeof msg.protein === "number" ? ` · +${msg.protein}g` : ""}
                     {(() => {
                       const total = Object.values(msg.reactions ?? {}).reduce((s, arr) => s + arr.length, 0);
                       return total > 0 ? ` · ❤️ ${total}` : "";
