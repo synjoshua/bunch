@@ -14,8 +14,6 @@ import {
 import {
   Camera,
   CheckCircle2,
-  ChevronRight,
-  Dumbbell,
   Gift,
   Heart,
   MessageCircle,
@@ -58,7 +56,6 @@ type HeroStateId =
 function resolveHeroState(you: Member, squad: SquadView): HeroStateId {
   if (squad.heroDemo) return squad.heroDemo as HeroStateId;
 
-  // Earned an unlock that hasn't been redeemed yet
   if (squad.canRedeemGift && !squad.giftRedeemed) return "reward-unlocked";
 
   if (you.goalDayComplete) return "goal-complete";
@@ -78,27 +75,27 @@ function resolveHeroState(you: Member, squad: SquadView): HeroStateId {
 
 function DefaultHero({ you, onLog }: { you: Member; onLog: () => void }) {
   return (
-    <div className="relative overflow-hidden rounded-[var(--radius-xl)]" style={{ minHeight: 160 }}>
+    <div className="relative overflow-hidden rounded-[var(--radius-xl)]" style={{ minHeight: 136 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={FOOD_SHOTS[0]}
         alt=""
         className="absolute inset-0 h-full w-full object-cover"
-        style={{ filter: "blur(2px) brightness(0.45)", transform: "scale(1.05)" }}
+        style={{ filter: "blur(2px) brightness(0.32)", transform: "scale(1.05)" }}
       />
-      <div className="relative flex flex-col justify-between p-5" style={{ minHeight: 160 }}>
+      <div className="relative flex flex-col justify-between p-4" style={{ minHeight: 136 }}>
         <div>
-          <h2 className="text-[1.5rem] font-extrabold leading-[1.1] text-white">
-            What&apos;s on<br />your plate?
+          <h2 className="text-[1.35rem] font-extrabold leading-[1.1] text-white">
+            What&apos;s on your plate?
           </h2>
-          <p className="mt-1.5 text-xs text-white/70">
-            Anything goes. Homemade, takeout, a snack—share it!
+          <p className="mt-1 text-xs text-white/65">
+            Homemade, takeout, a snack—share it.
           </p>
         </div>
         <button
           type="button"
           onClick={onLog}
-          className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 text-sm font-extrabold"
+          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-sm font-extrabold"
           style={{ background: "var(--lime)", color: "#17151f" }}
         >
           <Camera className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -132,33 +129,25 @@ function JustLoggedHero({
         <img
           src={image}
           alt=""
-          className="h-[64px] w-[64px] shrink-0 rounded-2xl object-cover"
+          className="h-[56px] w-[56px] shrink-0 rounded-xl object-cover"
         />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span
-              className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold"
-              style={{ background: "var(--lime)", color: "#17151f" }}
-            >
-              +{proteinAdded}g protein
-            </span>
-          </div>
+          <span
+            className="rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+            style={{ background: "var(--lime)", color: "#17151f" }}
+          >
+            +{proteinAdded}g protein
+          </span>
           <p className="mt-1 truncate text-sm font-bold text-[var(--ink)]">
             {lastMeal?.mealTitle || "Meal logged"}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--ink-faint)]">
-            {remaining > 0
-              ? `${remaining}g left to hit your goal`
-              : "Goal day — nice work"}
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            {remaining > 0 ? `${remaining}g left to hit your goal` : "Goal day — nice work"}
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-4 border-t border-[var(--line)] px-4 py-2.5">
-        <button
-          type="button"
-          onClick={onLog}
-          className="text-xs font-bold text-[var(--lime)]"
-        >
+      <div className="border-t border-[var(--line)] px-4 py-2">
+        <button type="button" onClick={onLog} className="text-xs font-bold text-[var(--lime)]">
           Log another →
         </button>
       </div>
@@ -185,22 +174,20 @@ function InProgressHero({
         <img
           src={recipe.image}
           alt={recipe.name}
-          className="h-[108px] w-[108px] shrink-0 object-cover"
+          className="h-[96px] w-[96px] shrink-0 object-cover"
         />
-        <div className="flex flex-1 flex-col justify-between p-3.5">
+        <div className="flex flex-1 flex-col justify-between p-3">
           <div>
             <p className="text-[9px] font-extrabold uppercase tracking-widest text-[var(--ink-faint)]">
               Try this
             </p>
             <p className="mt-0.5 text-sm font-bold text-[var(--ink)]">{recipe.name}</p>
-            <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+            <p className="text-[11px] text-[var(--ink-muted)]">
               +{recipe.protein}g · {recipe.tip}
             </p>
           </div>
-          <div className="mt-2 flex items-center justify-between">
-            <span className="text-[11px] text-[var(--ink-faint)]">
-              {remaining}g to go
-            </span>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-[var(--ink-muted)]">{remaining}g to go</span>
             <button
               type="button"
               onClick={onLog}
@@ -234,40 +221,31 @@ function GoalCompleteHero({
       className="overflow-hidden rounded-[var(--radius-xl)] p-4"
       style={{ background: "linear-gradient(135deg, #1f3010 0%, #17230c 100%)" }}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
           style={{ background: "var(--lime)" }}
         >
-          <CheckCircle2
-            className="h-5 w-5"
-            style={{ color: "#17151f" }}
-            strokeWidth={2.5}
-          />
+          <CheckCircle2 className="h-4 w-4" style={{ color: "#17151f" }} strokeWidth={2.5} />
         </span>
         <div className="min-w-0">
-          <p
-            className="text-sm font-extrabold"
-            style={{ color: "var(--lime)" }}
-          >
+          <p className="text-sm font-extrabold" style={{ color: "var(--lime)" }}>
             Goal day complete
           </p>
-          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-            {you.personalProtein}g protein today · {you.goalDaysDone}/{you.goalDaysPlanned} days this week
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            {you.personalProtein}g protein · {you.goalDaysDone}/{you.goalDaysPlanned} days this week
           </p>
         </div>
       </div>
-
-      <p className="mt-3 text-[11px] text-[var(--ink-faint)]">
+      <p className="mt-2.5 text-[11px] text-[var(--ink-faint)]">
         {teammates.length > 0
           ? `${teammates.length} teammate${teammates.length > 1 ? "s" : ""} also hit their goal today.`
           : "Logging more meals won't change your goal — you've got it."}
       </p>
-
       <button
         type="button"
         onClick={onLeaderboard}
-        className="mt-3 text-xs font-bold"
+        className="mt-2 text-xs font-bold"
         style={{ color: "var(--lime)" }}
       >
         See how your bunch is doing →
@@ -293,19 +271,19 @@ function RewardUnlockedHero({
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
             style={{ background: "linear-gradient(135deg,#FFE9A8,#E8A820)" }}
           >
-            <Gift className="h-5 w-5 text-[#17151f]" strokeWidth={2} />
+            <Gift className="h-4.5 w-4.5 text-[#17151f]" strokeWidth={2} />
           </span>
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wide text-[#E8A820]">
               Gift card unlocked
             </p>
-            <p className="font-display text-2xl leading-tight text-[var(--ink)]">
+            <p className="text-2xl font-bold leading-tight text-[var(--ink)]">
               ${squad.giftAmount}
             </p>
-            <p className="text-[11px] text-[var(--ink-faint)]">
+            <p className="text-[11px] text-[var(--ink-muted)]">
               {rank.label} rank · grocery gift card
             </p>
           </div>
@@ -334,16 +312,14 @@ function WeeklyRecapHero({
     <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
       <div className="flex items-center gap-2.5">
         <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
           style={{ background: "var(--ralli)" }}
         >
-          <Trophy className="h-4.5 w-4.5 text-white" strokeWidth={2} />
+          <Trophy className="h-4 w-4 text-white" strokeWidth={2} />
         </span>
         <div>
-          <p className="text-sm font-bold text-[var(--ink)]">
-            Week {squad.weekNumber} recap ready
-          </p>
-          <p className="text-[11px] text-[var(--ink-faint)]">
+          <p className="text-sm font-bold text-[var(--ink)]">Week {squad.weekNumber} recap ready</p>
+          <p className="text-[11px] text-[var(--ink-muted)]">
             {squad.weeklyGoalDays} goal-days hit · {squad.seasonWeeksHit}/4 season weeks
           </p>
         </div>
@@ -351,7 +327,7 @@ function WeeklyRecapHero({
       <button
         type="button"
         onClick={onRecap}
-        className="mt-3 text-xs font-bold"
+        className="mt-2.5 text-xs font-bold"
         style={{ color: "var(--lime)" }}
       >
         View full recap →
@@ -379,7 +355,7 @@ function InactiveBunchHero({
     <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
       <div className="flex items-start gap-3">
         <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
           style={{ background: "var(--peach-soft)" }}
         >
           <Users className="h-4 w-4 text-[#17151f]" strokeWidth={2} />
@@ -510,10 +486,10 @@ export function HomeScreen() {
     <div className="animate-rise pb-6">
 
       {/* ── HEADER ─────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-4 pb-3 pt-5">
+      <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <div>
           <p className="text-xs text-[var(--ink-faint)]">{todayLabel()}</p>
-          <h1 className="font-display text-[1.65rem] leading-tight text-[var(--ink)]">
+          <h1 className="text-[1.3rem] font-extrabold leading-tight text-[var(--ink)]">
             Hey, {firstName}! 👋
           </h1>
         </div>
@@ -523,7 +499,7 @@ export function HomeScreen() {
       </div>
 
       {/* ── CONTEXTUAL HERO ────────────────────────────────────── */}
-      <div className="px-4 pb-4">
+      <div className="px-4 pb-3">
         <HeroCard
           you={you}
           squad={squad}
@@ -535,122 +511,95 @@ export function HomeScreen() {
         />
       </div>
 
-      {/* ── PERSONAL PROGRESS ──────────────────────────────────── */}
-      <div className="px-4 pb-4">
-        <div className="rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#17151f]">
-              <Dumbbell className="h-5 w-5" style={{ color: "var(--lime)" }} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] text-[var(--ink-faint)]">Today&apos;s protein</p>
-              <p className="text-2xl font-bold leading-tight text-[var(--ink)]">
-                {you.personalProtein}
-                <span className="text-sm font-normal text-[var(--ink-muted)]">
-                  &thinsp;/&thinsp;{you.proteinTarget}g
-                </span>
-              </p>
-            </div>
+      {/* ── NUTRITION STRIP ────────────────────────────────────── */}
+      <div className="px-4 pb-3">
+        <div className="flex items-center justify-between">
+          <p className="text-xs text-[var(--ink-muted)]">Today&apos;s protein</p>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-[var(--ink)]">
+              {you.personalProtein}
+              <span className="font-normal text-[var(--ink-faint)]">/{you.proteinTarget}g</span>
+            </span>
             {you.goalDayComplete ? (
               <span
-                className="flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold"
+                className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-extrabold"
                 style={{ background: "var(--lime)", color: "#17151f" }}
               >
-                <CheckCircle2 className="h-3 w-3" strokeWidth={2.5} />
-                Done!
+                <CheckCircle2 className="h-2.5 w-2.5" strokeWidth={2.5} />
+                Done
               </span>
             ) : (
-              <span
-                className="shrink-0 rounded-full px-3 py-1 text-xs font-extrabold"
-                style={{ background: "var(--lime)", color: "#17151f" }}
-              >
+              <span className="text-[11px] font-semibold text-[var(--ink-muted)]">
                 {proteinRemaining}g to go
               </span>
             )}
           </div>
-          <ProgressBar
-            className="mt-3"
-            value={you.personalProtein}
-            max={Math.max(1, you.proteinTarget)}
-            tone="amber"
-          />
         </div>
+        <ProgressBar
+          className="mt-1.5"
+          value={you.personalProtein}
+          max={Math.max(1, you.proteinTarget)}
+          tone="amber"
+        />
       </div>
 
       {/* ── BUNCH CARD ─────────────────────────────────────────── */}
-      <div className="px-4 pb-4">
+      <div className="px-4 pb-3">
         <button
           type="button"
           onClick={() => goTo("leaderboard")}
-          className="w-full rounded-[var(--radius-xl)] bg-[var(--card)] p-4 text-left"
+          className="w-full rounded-[var(--radius-xl)] bg-[var(--card)] px-4 py-3 text-left"
         >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <RankBadge
-                tier={rank.tier}
-                division={rank.isMaster ? undefined : rank.division}
-                size="sm"
-              />
-              <div>
-                <p className="font-display text-lg leading-tight text-[var(--ink)]">
-                  {squad.name}
-                </p>
-                <p className="text-xs text-[var(--ink-faint)]">
-                  {rank.label}
-                </p>
-              </div>
+          {/* Badge + squad name + global placement */}
+          <div className="flex items-center gap-3">
+            <RankBadge
+              tier={rank.tier}
+              division={rank.isMaster ? undefined : rank.division}
+              imgWidth={46}
+              imgHeight={34}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-bold leading-tight text-[var(--ink)]">{squad.name}</p>
+              <p className="text-xs text-[var(--ink-muted)]">{rank.label}</p>
             </div>
-            {showLeaderboard ? (
+            {showLeaderboard && (
               <div className="shrink-0 text-right">
-                <p
-                  className="font-display text-xl leading-none"
-                  style={{ color: "var(--lime)" }}
-                >
+                <p className="text-xl font-extrabold leading-none" style={{ color: "var(--lime)" }}>
                   #{leaderboardPosition}
                 </p>
-                <p className="text-[10px] text-[var(--ink-faint)]">
-                  of {leaderboardTotal}
-                </p>
+                <p className="text-[10px] text-[var(--ink-muted)]">of {leaderboardTotal}</p>
               </div>
-            ) : (
-              <ChevronRight className="h-4 w-4 shrink-0 text-[var(--ink-faint)]" />
             )}
           </div>
 
-          <div className="mt-3 flex items-center justify-between">
-            <div className="flex -space-x-1.5">
-              {people.slice(0, 5).map((m) => (
-                <div
-                  key={m.id}
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold text-white ring-[1.5px] ring-[var(--card)]"
-                  style={{ backgroundColor: m.color }}
-                >
-                  {m.short}
-                </div>
-              ))}
-            </div>
-            <span className="text-xs text-[var(--ink-faint)]">
+          {/* Score label + value */}
+          <div className="mt-2.5 flex items-center justify-between">
+            <p className="text-[11px] text-[var(--ink-muted)]">Bunch score</p>
+            <p className="text-[11px] text-[var(--ink-muted)]">
               <span className="font-bold text-[var(--ink)]">{squad.competitiveScore}</span>
-              /100 pts{timeLeft ? ` · ${timeLeft}` : ""}
-            </span>
+              /100{timeLeft ? ` · ${timeLeft}` : ""}
+            </p>
           </div>
+          <ProgressBar className="mt-1.5" value={squad.competitiveScore} max={100} tone="purple" />
 
-          <ProgressBar
-            className="mt-3"
-            value={squad.competitiveScore}
-            max={100}
-            tone="purple"
-          />
-
-          <p className="mt-3 text-right text-xs font-semibold text-[var(--ralli)]">
-            View standings →
-          </p>
+          {/* Member avatars */}
+          <div className="mt-2 flex -space-x-1.5">
+            {people.slice(0, 5).map((m) => (
+              <div
+                key={m.id}
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white ring-[1.5px] ring-[var(--card)]"
+                style={{ backgroundColor: m.color }}
+              >
+                {m.short}
+              </div>
+            ))}
+          </div>
         </button>
       </div>
 
       {/* ── SOCIAL FEED ────────────────────────────────────────── */}
       <div className="px-4 pb-4">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-2.5 flex items-center justify-between">
           <p className="text-sm font-semibold text-[var(--ink)]">
             What everyone&apos;s eating
           </p>
@@ -666,20 +615,38 @@ export function HomeScreen() {
         </div>
 
         {mealPosts.length === 0 ? (
-          <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--line)] px-4 py-8 text-center">
+          <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--line)] px-4 py-6 text-center">
+            <div className="mb-3 flex justify-center gap-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="h-8 w-8 rounded-full border border-dashed border-[var(--line)] bg-[var(--surface)]"
+                />
+              ))}
+            </div>
             <p className="text-sm font-semibold text-[var(--ink-muted)]">
-              Nothing on the table yet.
+              Your table is empty.
             </p>
             <p className="mt-1 text-xs text-[var(--ink-faint)]">
-              Food&apos;s better with friends — share what you&apos;re eating.
+              Log a meal to start — your bunch will follow.
             </p>
-            <button
-              type="button"
-              onClick={() => goTo("log")}
-              className="mt-4 text-xs font-bold text-[var(--lime)]"
-            >
-              Log the first meal →
-            </button>
+            <div className="mt-4 flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => goTo("log")}
+                className="rounded-full px-4 py-1.5 text-xs font-extrabold"
+                style={{ background: "var(--lime)", color: "#17151f" }}
+              >
+                Log first meal
+              </button>
+              <button
+                type="button"
+                onClick={() => goTo("chat")}
+                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-1.5 text-xs font-bold text-[var(--ink-muted)]"
+              >
+                Open chat →
+              </button>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2.5">
@@ -697,23 +664,23 @@ export function HomeScreen() {
                   />
                   <button
                     type="button"
-                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm"
+                    className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm"
                     aria-label="Like"
                   >
-                    <Heart className="h-3.5 w-3.5 text-white" strokeWidth={2} />
+                    <Heart className="h-3 w-3 text-white" strokeWidth={2} />
                   </button>
                   <div
-                    className="absolute bottom-2 left-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-[9px] font-bold text-white ring-[1.5px] ring-white/40"
+                    className="absolute bottom-2 left-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-[8px] font-bold text-white ring-[1.5px] ring-white/40"
                     style={{ backgroundColor: msg.authorColor }}
                   >
                     {msg.authorShort}
                   </div>
                 </div>
-                <div className="px-2.5 pb-2.5 pt-2">
+                <div className="px-2.5 pb-2 pt-1.5">
                   <p className="truncate text-[11px] font-semibold text-[var(--ink)]">
                     {msg.mealTitle || "Meal"}
                   </p>
-                  <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">
+                  <p className="text-[10px] text-[var(--ink-muted)]">
                     {msg.authorId === you.id ? "You" : msg.authorName}
                     {typeof msg.protein === "number" ? ` · +${msg.protein}g` : ""}
                   </p>
@@ -724,11 +691,11 @@ export function HomeScreen() {
         )}
       </div>
 
-      {/* ── BUNCH CHAT PREVIEW ─────────────────────────────────── */}
+      {/* ── BUNCH CHAT ─────────────────────────────────────────── */}
       <div className="px-4">
-        <div className="mb-2.5 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <MessageCircle className="h-3.5 w-3.5 text-[var(--ink-faint)]" strokeWidth={2} />
+            <MessageCircle className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={2} />
             <p className="text-sm font-semibold text-[var(--ink)]">Bunch chat</p>
           </div>
           <button
@@ -744,7 +711,7 @@ export function HomeScreen() {
           <button
             type="button"
             onClick={() => goTo("chat")}
-            className="mb-2.5 flex w-full items-start gap-2 text-left"
+            className="mb-2 flex w-full items-start gap-2 text-left"
           >
             <div
               className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
@@ -753,7 +720,7 @@ export function HomeScreen() {
               {lastChatMsg.authorShort}
             </div>
             <div className="min-w-0 flex-1 rounded-[var(--radius-sm)] bg-[var(--surface)] px-2.5 py-1.5">
-              <p className="text-[11px] font-semibold text-[var(--ink-faint)]">
+              <p className="text-[11px] font-semibold text-[var(--ink-muted)]">
                 {lastChatMsg.authorId === you.id ? "You" : lastChatMsg.authorName}
               </p>
               <p className="line-clamp-1 text-xs text-[var(--ink-muted)]">
@@ -768,7 +735,14 @@ export function HomeScreen() {
             </div>
           </button>
         ) : (
-          <p className="mb-2.5 text-xs text-[var(--ink-faint)]">No messages yet.</p>
+          <button
+            type="button"
+            onClick={() => goTo("chat")}
+            className="mb-2 flex w-full items-center gap-2 rounded-[var(--radius-sm)] border border-dashed border-[var(--line)] px-3 py-2 text-left"
+          >
+            <MessageCircle className="h-4 w-4 shrink-0 text-[var(--ink-faint)]" strokeWidth={1.5} />
+            <p className="text-xs text-[var(--ink-faint)]">Be the first to say something…</p>
+          </button>
         )}
 
         <div className="flex items-center gap-2">

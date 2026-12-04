@@ -187,13 +187,13 @@ body {
 }
 
 .nav-tab.is-center .nav-tab-icon {
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   background: var(--lime);
   color: #17151f;
-  margin-top: -20px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 0 3px #17141f;
+  margin-top: -16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 0 3px #17141f;
 }
 
 .nav-tab.is-center .nav-tab-icon svg {

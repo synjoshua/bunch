@@ -14,14 +14,20 @@ export function RankBadge({
   size = "md",
   showLabel = false,
   className = "",
+  imgWidth,
+  imgHeight,
 }: {
   tier: RankTier;
   division?: 1 | 2 | 3;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   showLabel?: boolean;
   className?: string;
+  imgWidth?: number;
+  imgHeight?: number;
 }) {
   const { img } = SIZE_MAP[size];
+  const w = imgWidth ?? img;
+  const h = imgHeight ?? img;
   const divLabel = division ? ["I", "II", "III"][division - 1] : null;
   const label = tier === "master" ? "Master" : divLabel ? `${TIER_LABELS[tier]} ${divLabel}` : TIER_LABELS[tier];
 
@@ -30,9 +36,9 @@ export function RankBadge({
       <img
         src={BADGE_PATHS[tier]}
         alt={label}
-        width={img}
-        height={img}
-        style={{ width: img, height: img }}
+        width={w}
+        height={h}
+        style={{ width: w, height: h }}
         draggable={false}
       />
       {showLabel && (
