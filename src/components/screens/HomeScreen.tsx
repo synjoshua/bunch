@@ -516,19 +516,19 @@ function SoloFeedCard({
           src={FOOD_SHOTS[3]}
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
-          style={{ filter: "brightness(0.35)" }}
+          style={{ filter: "brightness(0.3) blur(2px)", transform: "scale(1.05)" }}
         />
         <div className="relative p-5">
           <p className="text-base font-extrabold text-white">Bring your crew.</p>
           <p className="mt-1 text-xs text-white/65">
-            Food&apos;s better with friends. Invite them to your bunch.
+            Food&apos;s better with friends.
           </p>
-          <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur-sm">
-            <span className="text-[10px] font-semibold text-white/50">Join code</span>
-            <span className="font-mono text-sm font-bold tracking-widest text-white">
-              {sessionCode}
-            </span>
-          </div>
+          <button
+            type="button"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm transition-colors active:bg-white/25"
+          >
+            Invite friends →
+          </button>
         </div>
       </div>
       <div className="flex border-t border-[var(--line)] px-5 py-3.5">

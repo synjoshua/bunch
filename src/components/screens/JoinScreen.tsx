@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui";
 import { DEFAULT_SESSION_CODE, FOOD_SHOTS, SAMPLE_MEALS } from "@/lib/types";
 import { useBunch } from "@/lib/bunch-context";
-import { ArrowRight } from "lucide-react";
+
 import { useState } from "react";
 
 export function JoinScreen() {
@@ -92,8 +92,7 @@ export function JoinScreen() {
         disabled={loading || name.trim().length < 2}
         onClick={() => void joinSquad(name, code)}
       >
-        {loading ? "Finding your table…" : "Join waiting room"}
-        <ArrowRight className="h-4 w-4" />
+        {loading ? "Finding your table…" : "Join waiting room →"}
       </Button>
       <p className="mt-3 text-center text-xs text-[var(--ink-faint)]">
         You&apos;ll join a bunch of 4 · host starts the demo from /live
