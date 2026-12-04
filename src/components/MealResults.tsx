@@ -3,7 +3,7 @@
 import { RankBadge } from "@/components/RankBadge";
 import { ArrowIcon, Button } from "@/components/ui";
 import type { MealSaveResult } from "@/lib/bunch-context";
-import { rankFromRp, TITLES, type TitleId } from "@/lib/types";
+import { NUTRITION_GOALS, rankFromRp, TITLES, type TitleId } from "@/lib/types";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -16,6 +16,8 @@ export type BeforeSnapshot = {
   competitiveScore: number;
   leaderboardPosition: number | null;
   leaderboardTotal: number | null;
+  weeklyProteinBefore?: number;
+  weeklyFiberBefore?: number;
 };
 
 export type MealInfo = {
@@ -187,6 +189,53 @@ export function MealResults({
           </div>
         )}
       </div>
+
+      {/* ── Weekly goal progress ─────────────────────────────────── */}
+      {result.you.nutritionGoalType && (() => {
+        const cfg = NUTRITION_GOALS[result.you.nutritionGoalType!];
+        const weeklyProteinAfter = result.you.weeklyProtein ?? 0;
+        const weeklyFiberAfter = result.you.weeklyFiber ?? 0;
+        return (
+          <div
+            className="mt-3 rounded-[var(--radius-xl)] bg-[var(--card)] p-4 transition-all duration-500"
+            style={{ opacity: step >= 1 ? 1 : 0, transform: step >= 1 ? "none" : "translateY(8px)" }}
+          >
+            <p className="text-xs font-semibold text-[var(--ink-faint)]">Weekly goal — {cfg.label}</p>
+            {cfg.weeklyProteinTarget > 0 && (
+              <div className="mt-2.5">
+                <div className="flex justify-between text-[11px] text-[var(--ink-muted)]">
+                  <span>Protein</span>
+                  <span className="font-semibold text-[var(--ink)]">
+                    {snap.weeklyProteinBefore ?? 0}g → {weeklyProteinAfter}g / {cfg.weeklyProteinTarget}g
+                  </span>
+                </div>
+                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full transition-all duration-700 ease-out"
+                    style={{ width: `${Math.min(100, (weeklyProteinAfter / cfg.weeklyProteinTarget) * 100)}%`, background: "var(--lime)" }}
+                  />
+                </div>
+              </div>
+            )}
+            {cfg.weeklyFiberTarget > 0 && (
+              <div className="mt-2.5">
+                <div className="flex justify-between text-[11px] text-[var(--ink-muted)]">
+                  <span>Fiber</span>
+                  <span className="font-semibold text-[var(--ink)]">
+                    {snap.weeklyFiberBefore ?? 0}g → {weeklyFiberAfter}g / {cfg.weeklyFiberTarget}g
+                  </span>
+                </div>
+                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full transition-all duration-700 ease-out"
+                    style={{ width: `${Math.min(100, (weeklyFiberAfter / cfg.weeklyFiberTarget) * 100)}%`, background: "var(--ralli)" }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ── Bunch score ──────────────────────────────────────────── */}
       <div

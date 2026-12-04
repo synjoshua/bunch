@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
+import { NUTRITION_GOALS } from "@/lib/types";
 import { useState } from "react";
 
 export function RevealScreen() {
@@ -119,6 +120,33 @@ export function RevealScreen() {
           </div>
         </div>
       )}
+
+      {you.nutritionGoalType && (() => {
+        const cfg = NUTRITION_GOALS[you.nutritionGoalType];
+        return (
+          <div className="mt-4 rounded-[20px] border border-[var(--lime)]/30 bg-[var(--lime)]/8 px-4 py-3.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--lime)]">
+              Your nutrition goal
+            </p>
+            <p className="mt-1 text-sm font-bold text-[var(--ink)]">{cfg.label}</p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
+              {cfg.description}
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {cfg.dailyProteinTarget > 0 && (
+                <span className="rounded-full bg-[var(--lime)]/20 px-2.5 py-1 text-[11px] font-bold text-[var(--lime)]">
+                  {cfg.dailyProteinTarget}g protein / day
+                </span>
+              )}
+              {cfg.dailyFiberTarget > 0 && (
+                <span className="rounded-full bg-[var(--ralli)]/20 px-2.5 py-1 text-[11px] font-bold text-[var(--ralli)]">
+                  {cfg.dailyFiberTarget}g fiber / day
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="mt-4 rounded-[20px] bg-[var(--surface)] px-4 py-3">
         <p className="text-xs text-[var(--ink-muted)] leading-relaxed">

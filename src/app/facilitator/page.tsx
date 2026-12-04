@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowIcon } from "@/components/ui";
-import { DEFAULT_SESSION_CODE } from "@/lib/types";
+import { DEFAULT_SESSION_CODE, type SimTime } from "@/lib/types";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -47,6 +47,7 @@ type LobbyState = {
   lobbyCount: number;
   lobbyNames: string[];
   demoStarted: boolean;
+  simTime?: SimTime;
 };
 
 function msToTime(ms: number) {
@@ -123,13 +124,13 @@ export default function FacilitatorPage() {
     }
   };
 
-  const actClassroom = async (action: string) => {
+  const actClassroom = async (action: string, extra?: Record<string, unknown>) => {
     setActing(`classroom-${action}`);
     try {
       const res = await fetch("/api/classroom", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, sessionCode: code }),
+        body: JSON.stringify({ action, sessionCode: code, ...extra }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Action failed");
@@ -137,6 +138,9 @@ export default function FacilitatorPage() {
         setLobby({ sessionCode: code, phase: "lobby", lobbyCount: 0, lobbyNames: [], demoStarted: false });
       } else if (action === "start") {
         setBoard(data as Board);
+      } else if ((data as { simTime?: SimTime }).simTime) {
+        // sim-timer actions return { ok, simTime } — update lobby simTime inline
+        setLobby((prev) => prev ? { ...prev, simTime: (data as { simTime: SimTime }).simTime } : prev);
       }
       setError(null);
     } catch (err) {
@@ -308,6 +312,102 @@ export default function FacilitatorPage() {
             Open lobby → players join → Start assigns random teams + roles.
           </p>
         </div>
+
+        {/* Simulated Calendar */}
+        {lobby?.simTime && (
+          <div className="mt-3 rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[var(--ink-faint)]">Simulated calendar</p>
+              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                lobby.simTime.paused ? "bg-[var(--peach)]/20 text-[var(--peach)]" : "bg-[var(--lime)]/20 text-[var(--lime)]"
+              }`}>
+                {lobby.simTime.paused ? "PAUSED" : "RUNNING"}
+              </span>
+            </div>
+
+            {/* Day pills */}
+            <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+              {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((day, i) => {
+                const dayNum = i + 1;
+                const isCurrent = dayNum === lobby.simTime!.currentDay;
+                const isPast = dayNum < lobby.simTime!.currentDay;
+                return (
+                  <div key={day} className={`flex shrink-0 flex-col items-center rounded-[14px] px-3 py-2.5 text-center ${
+                    isCurrent ? "bg-[var(--lime)] text-[var(--ink-on-bright)]" :
+                    isPast ? "bg-[var(--surface)] text-[var(--ink-faint)]" :
+                    "border border-[var(--line)] bg-transparent text-[var(--ink-faint)]"
+                  }`}>
+                    <p className="text-[10px] font-bold">{day}</p>
+                    {isCurrent && (
+                      <p className="mt-0.5 text-[10px] font-bold">
+                        {(() => {
+                          const s = lobby.simTime!;
+                          const totalSecs = Math.floor(s.msToDayEnd / 1000);
+                          const m = Math.floor(totalSecs / 60);
+                          const sec = totalSecs % 60;
+                          return `${m}:${String(sec).padStart(2,"0")}`;
+                        })()}
+                      </p>
+                    )}
+                    {isPast && <p className="mt-0.5 text-[8px]">done</p>}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Sim timer controls */}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {lobby.simTime.paused ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void actClassroom("sim-resume")}
+                  className="rounded-full bg-[var(--lime)] px-4 py-2 text-xs font-extrabold text-[var(--ink-on-bright)] disabled:opacity-50"
+                >
+                  {acting === "classroom-sim-resume" ? "…" : "▶ Resume day"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void actClassroom("sim-pause")}
+                  className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-50"
+                >
+                  {acting === "classroom-sim-pause" ? "…" : "⏸ Pause day"}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void actClassroom("sim-extend-30")}
+                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] disabled:opacity-50"
+              >
+                {acting === "classroom-sim-extend-30" ? "…" : "+30s"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void actClassroom("sim-extend-60")}
+                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] disabled:opacity-50"
+              >
+                {acting === "classroom-sim-extend-60" ? "…" : "+60s"}
+              </button>
+              {lobby.simTime.currentDay < 7 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void actClassroom("sim-next-day")}
+                  className="rounded-full border border-[var(--peach)]/60 bg-transparent px-4 py-2 text-xs font-bold text-[var(--peach)] disabled:opacity-50"
+                >
+                  {acting === "classroom-sim-next-day" ? "…" : `Skip to ${["Tue","Wed","Thu","Fri","Sat","Sun","—"][lobby.simTime.currentDay - 1]}`}
+                </button>
+              )}
+            </div>
+            <p className="mt-2 text-[11px] text-[var(--ink-faint)]">
+              Day {lobby.simTime.currentDay} of 7 · Week {lobby.simTime.weekNumber} · {lobby.simTime.totalDayMs / 1000}s per day
+            </p>
+          </div>
+        )}
 
         {/* Squad grid */}
         {board && board.squads.length > 0 && (
