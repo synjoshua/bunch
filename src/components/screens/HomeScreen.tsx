@@ -1,14 +1,13 @@
 "use client";
 
 import { RankBadge } from "@/components/RankBadge";
-import { ArrowIcon, Avatar, Button, ProgressBar } from "@/components/ui";
+import { ArrowIcon, Avatar, ProgressBar } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import {
   DEFAULT_RANK_RP,
   FOOD_SHOTS,
   NUTRITION_GOALS,
   SAMPLE_MEALS,
-  TITLES,
   rankFromRp,
   type DemoObjective,
   type DemoRoleDef,
@@ -17,17 +16,15 @@ import {
   type SquadView,
 } from "@/lib/types";
 import {
-  AlertTriangle,
   Camera,
   CheckCircle2,
   Gift,
-  Heart,
   MessageCircle,
-  Send,
   Trophy,
   Users,
 } from "lucide-react";
 import { useState } from "react";
+
 
 function todayLabel() {
   return new Date().toLocaleDateString("en-US", {
@@ -400,12 +397,12 @@ function WeeklyRecapHero({
 function InactiveBunchHero({
   squad,
   onLog,
-  onChat,
+  onSocial,
   onLeaderboard,
 }: {
   squad: SquadView;
   onLog: () => void;
-  onChat: () => void;
+  onSocial: () => void;
   onLeaderboard: () => void;
 }) {
   const inactive = squad.members.filter(
@@ -444,11 +441,11 @@ function InactiveBunchHero({
         </button>
         <button
           type="button"
-          onClick={onChat}
+          onClick={onSocial}
           className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] py-2 text-sm font-bold text-[var(--ink-muted)]"
         >
           <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} />
-          Hype the bunch
+          Open chat
         </button>
       </div>
       <button
@@ -466,7 +463,7 @@ function HeroCard({
   you,
   squad,
   onLog,
-  onChat,
+  onSocial,
   onLeaderboard,
   onRank,
   onRecap,
@@ -474,7 +471,7 @@ function HeroCard({
   you: Member;
   squad: SquadView;
   onLog: () => void;
-  onChat: () => void;
+  onSocial: () => void;
   onLeaderboard: () => void;
   onRank: () => void;
   onRecap: () => void;
@@ -496,7 +493,7 @@ function HeroCard({
       <InactiveBunchHero
         squad={squad}
         onLog={onLog}
-        onChat={onChat}
+        onSocial={onSocial}
         onLeaderboard={onLeaderboard}
       />
     );
@@ -701,12 +698,10 @@ export function HomeScreen() {
     leaderboardPosition,
     leaderboardTotal,
     goTo,
-    sendChat,
-    loading,
+    setSocialTab,
     reactToPost,
     completeObjective,
   } = useBunch();
-  const [chatDraft, setChatDraft] = useState("");
 
   if (!squad || !you) {
     return (
@@ -729,25 +724,19 @@ export function HomeScreen() {
     leaderboardTotal > 1 &&
     leaderboardPosition !== null;
 
-  // Social feed state
-  const isSolo = people.length <= 1;
-  const mealPosts = [...squad.messages]
+  const openFeed = () => { setSocialTab("feed"); goTo("social"); };
+  const openChat = () => { setSocialTab("chat"); goTo("social"); };
+
+  // Compact preview data
+  const recentMealPosts = [...squad.messages]
     .filter((m) => m.kind === "meal" && m.image)
-    .slice(-8)
+    .slice(-3)
     .reverse();
-  const hasMealPosts = mealPosts.length > 0;
+  const hasMealPosts = recentMealPosts.length > 0;
 
   const lastChatMsg = [...squad.messages]
     .filter((m) => m.kind !== "system")
     .at(-1);
-
-  const handleSend = async () => {
-    const text = chatDraft.trim();
-    if (!text) return;
-    setChatDraft("");
-    await sendChat(text);
-    goTo("chat");
-  };
 
   return (
     <div className="animate-rise px-5 pb-8">
@@ -771,7 +760,7 @@ export function HomeScreen() {
           you={you}
           squad={squad}
           onLog={() => goTo("log")}
-          onChat={() => goTo("chat")}
+          onSocial={openChat}
           onLeaderboard={() => goTo("leaderboard")}
           onRank={() => goTo("rank")}
           onRecap={() => goTo("recap")}
@@ -850,10 +839,10 @@ export function HomeScreen() {
                 {you.mealLogged && (
                   <button
                     type="button"
-                    onClick={() => goTo("chat")}
+                    onClick={openFeed}
                     className="text-xs font-semibold text-[var(--ralli)]"
                   >
-                    View meals <ArrowIcon />
+                    View feed <ArrowIcon />
                   </button>
                 )}
               </div>
@@ -955,158 +944,100 @@ export function HomeScreen() {
         </button>
       </div>
 
-      {/* ── SOCIAL FEED ─────────────────────────────────────────── */}
+      {/* ── RECENT MEALS PREVIEW ────────────────────────────────── */}
       <div className="pb-4">
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-sm font-semibold text-[var(--ink)]">
-            What everyone&apos;s eating
-          </p>
-          {squad.mealIdeas.length > 0 && (
-            <button
-              type="button"
-              onClick={() => goTo("quest")}
-              className="text-xs font-semibold text-[var(--ralli)]"
-            >
-              Cookbook <ArrowIcon />
-            </button>
-          )}
+        <div className="mb-2.5 flex items-center justify-between">
+          <p className="text-sm font-semibold text-[var(--ink)]">Recent plates</p>
+          <button
+            type="button"
+            onClick={openFeed}
+            className="text-xs font-semibold text-[var(--ralli)]"
+          >
+            View feed <ArrowIcon />
+          </button>
         </div>
 
-        {/* State 1: solo user, no photos */}
-        {isSolo && !hasMealPosts ? (
-          <SoloFeedCard sessionCode={sessionCode} onLog={() => goTo("log")} />
-        ) : !hasMealPosts ? (
-          /* State 2: multi-member, no shared photos */
-          <div className="rounded-[var(--radius-xl)] border border-dashed border-[var(--line)] px-5 py-8 text-center">
-            <p className="text-sm font-semibold text-[var(--ink-muted)]">
-              {you.mealLogged
-                ? "Be the first to share a plate."
-                : "Nothing on the table yet."}
-            </p>
-            <p className="mt-1.5 text-xs text-[var(--ink-faint)]">
-              {you.mealLogged
-                ? "Your meal is logged — tap share to show your bunch."
-                : "Log a meal and show your bunch what you're eating."}
-            </p>
-            {!you.mealLogged && (
-              <button
-                type="button"
-                onClick={() => goTo("log")}
-                className="mt-5 inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-extrabold"
-                style={{ background: "var(--lime)", color: "#17151f" }}
-              >
-                <Camera className="h-3 w-3" strokeWidth={2.5} />
-                Log first meal
-              </button>
-            )}
-          </div>
+        {!hasMealPosts ? (
+          people.length <= 1 ? (
+            <SoloFeedCard sessionCode={sessionCode} onLog={() => goTo("log")} />
+          ) : (
+            <button
+              type="button"
+              onClick={openFeed}
+              className="flex w-full items-center gap-3 rounded-[var(--radius-xl)] border border-dashed border-[var(--line)] px-4 py-4 text-left"
+            >
+              <Camera className="h-4 w-4 shrink-0 text-[var(--ink-faint)]" strokeWidth={1.5} />
+              <p className="text-sm text-[var(--ink-faint)]">
+                {you.mealLogged ? "Be the first to share a plate." : "No plates shared yet."}
+              </p>
+            </button>
+          )
         ) : (
-          /* State 3: has shared photos — photo-first grid */
-          <div className="grid grid-cols-2 gap-3">
-            {mealPosts.map((msg) => (
-              <div
+          <div className="flex gap-2.5 overflow-x-auto pb-1">
+            {recentMealPosts.map((msg) => (
+              <button
                 key={msg.id}
-                className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--card)]"
+                type="button"
+                onClick={openFeed}
+                className="shrink-0"
+                style={{ width: "calc(33.33% - 6px)" }}
               >
                 <div className="relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={msg.image}
+                    src={msg.image!}
                     alt={msg.mealTitle || "meal"}
-                    className="aspect-square w-full object-cover"
+                    className="aspect-square w-full rounded-[14px] object-cover"
                   />
-                  {(() => {
-                    const heartReactors = msg.reactions?.["❤️"] ?? [];
-                    const hearted = heartReactors.includes(you.id);
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => void reactToPost(msg.id, "❤️")}
-                        className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-sm transition-colors ${
-                          hearted ? "bg-red-500/80" : "bg-black/50"
-                        }`}
-                        aria-label="Like"
-                      >
-                        <Heart
-                          className={`h-3.5 w-3.5 ${hearted ? "fill-white text-white" : "text-white"}`}
-                          strokeWidth={2}
-                        />
-                      </button>
-                    );
-                  })()}
                   <div
-                    className="absolute bottom-2 left-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-[9px] font-bold text-white ring-[1.5px] ring-white/40"
+                    className="absolute bottom-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white ring-1 ring-white/30"
                     style={{ backgroundColor: msg.authorColor }}
                   >
                     {msg.authorShort}
                   </div>
-                  {msg.verificationState === "flagged" && (
-                    <div className="absolute left-2 top-2 flex items-center gap-0.5 rounded-full bg-amber-400/90 px-1.5 py-0.5">
-                      <AlertTriangle className="h-2.5 w-2.5 text-[#17151f]" strokeWidth={2.5} />
-                      <span className="text-[8px] font-extrabold text-[#17151f]">Review</span>
-                    </div>
-                  )}
-                  {msg.authorTitle && (
-                    <div className="absolute bottom-2 right-2 rounded-full bg-black/60 px-1.5 py-0.5 text-[8px] font-bold text-[var(--lime)] backdrop-blur-sm">
-                      {TITLES[msg.authorTitle].emoji}
-                    </div>
-                  )}
                 </div>
-                <div className="px-3 pb-3 pt-2">
-                  <p className="truncate text-xs font-semibold text-[var(--ink)]">
-                    {msg.mealTitle || "Meal"}
-                  </p>
-                  <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
-                    {msg.authorId === you.id ? "You" : msg.authorName}
-                    {msg.authorId === you.id && typeof msg.protein === "number" ? ` · +${msg.protein}g` : ""}
-                    {(() => {
-                      const total = Object.values(msg.reactions ?? {}).reduce((s, arr) => s + arr.length, 0);
-                      return total > 0 ? ` · ❤️ ${total}` : "";
-                    })()}
-                  </p>
-                </div>
-              </div>
+                <p className="mt-1 truncate text-[10px] text-[var(--ink-faint)]">
+                  {msg.authorId === you.id ? "You" : msg.authorName}
+                </p>
+              </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* ── BUNCH CHAT ──────────────────────────────────────────── */}
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <MessageCircle
-              className="h-4 w-4 text-[var(--ink-muted)]"
-              strokeWidth={2}
-            />
+      {/* ── CHAT PREVIEW ────────────────────────────────────────── */}
+      <div className="pb-4">
+        <div className="mb-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <MessageCircle className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={2} />
             <p className="text-sm font-semibold text-[var(--ink)]">Bunch chat</p>
           </div>
           <button
             type="button"
-            onClick={() => goTo("chat")}
+            onClick={openChat}
             className="text-xs font-semibold text-[var(--ralli)]"
           >
-            View all <ArrowIcon />
+            Open chat <ArrowIcon />
           </button>
         </div>
 
         {lastChatMsg ? (
           <button
             type="button"
-            onClick={() => goTo("chat")}
-            className="mb-3 flex w-full items-start gap-2.5 text-left"
+            onClick={openChat}
+            className="flex w-full items-start gap-2.5 rounded-[var(--radius-xl)] bg-[var(--card)] p-3 text-left transition-colors active:bg-[var(--surface)]"
           >
             <div
-              className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
+              className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
               style={{ backgroundColor: lastChatMsg.authorColor }}
             >
               {lastChatMsg.authorShort}
             </div>
-            <div className="min-w-0 flex-1 rounded-[var(--radius-md)] bg-[var(--surface)] px-3 py-2">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-[var(--ink-muted)]">
                 {lastChatMsg.authorId === you.id ? "You" : lastChatMsg.authorName}
               </p>
-              <p className="line-clamp-1 mt-0.5 text-xs text-[var(--ink-muted)]">
+              <p className="mt-0.5 line-clamp-1 text-xs text-[var(--ink)]">
                 {lastChatMsg.kind === "meal"
                   ? `${lastChatMsg.mealTitle || "Meal"}${
                       typeof lastChatMsg.protein === "number"
@@ -1116,46 +1047,20 @@ export function HomeScreen() {
                   : lastChatMsg.text}
               </p>
             </div>
+            <span className="shrink-0 self-center text-[10px] font-semibold text-[var(--ralli)]">
+              Open <ArrowIcon />
+            </span>
           </button>
         ) : (
           <button
             type="button"
-            onClick={() => goTo("chat")}
-            className="mb-3 flex w-full items-center gap-3 rounded-[var(--radius-md)] border border-dashed border-[var(--line)] px-4 py-3 text-left"
+            onClick={openChat}
+            className="flex w-full items-center gap-3 rounded-[var(--radius-xl)] border border-dashed border-[var(--line)] px-4 py-4 text-left"
           >
-            <MessageCircle
-              className="h-4 w-4 shrink-0 text-[var(--ink-faint)]"
-              strokeWidth={1.5}
-            />
-            <p className="text-sm text-[var(--ink-faint)]">
-              Be the first to say something…
-            </p>
+            <MessageCircle className="h-4 w-4 shrink-0 text-[var(--ink-faint)]" strokeWidth={1.5} />
+            <p className="text-sm text-[var(--ink-faint)]">Be the first to say something…</p>
           </button>
         )}
-
-        <div className="flex items-center gap-2">
-          <input
-            value={chatDraft}
-            onChange={(e) => setChatDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && chatDraft.trim()) {
-                e.preventDefault();
-                void handleSend();
-              }
-            }}
-            placeholder="Message the bunch…"
-            maxLength={280}
-            className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)] focus:border-[var(--ralli)]"
-          />
-          <Button
-            size="sm"
-            disabled={loading || !chatDraft.trim()}
-            aria-label="Send"
-            onClick={() => void handleSend()}
-          >
-            <Send className="h-3.5 w-3.5" />
-          </Button>
-        </div>
       </div>
 
     </div>

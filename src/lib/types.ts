@@ -187,7 +187,7 @@ export type FullRank = {
 /** Backward-compat alias */
 export type RankInfo = FullRank;
 
-export const DEFAULT_RANK_RP = 450; // Silver II, 50 RP progress
+export const DEFAULT_RANK_RP = 0; // Bronze I — no gift card at start
 
 export function rankFromRp(rp: number): FullRank {
   const clampedRp = Math.max(0, rp);

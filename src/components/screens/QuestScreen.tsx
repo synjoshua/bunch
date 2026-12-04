@@ -7,6 +7,7 @@ import { FOOD_SHOTS, SAMPLE_MEALS } from "@/lib/types";
 export function QuestScreen() {
   const {
     goTo,
+    setSocialTab,
     squad,
     you,
     shareExistingIdea,
@@ -177,7 +178,7 @@ export function QuestScreen() {
             <Button className="w-full" variant="soft" disabled>
               You already dropped a plate today
             </Button>
-            <Button className="w-full" size="lg" organic onClick={() => goTo("chat")}>
+            <Button className="w-full" size="lg" organic onClick={() => { setSocialTab("chat"); goTo("social"); }}>
               Talk food in bunch chat
             </Button>
           </>

@@ -10,11 +10,12 @@ import { QuestScreen } from "@/components/screens/QuestScreen";
 import { RankScreen } from "@/components/screens/RankScreen";
 import { RecapScreen } from "@/components/screens/RecapScreen";
 import { RevealScreen } from "@/components/screens/RevealScreen";
+import { SocialScreen } from "@/components/screens/SocialScreen";
 import { WaitingRoomScreen } from "@/components/screens/WaitingRoomScreen";
 import { RankBadge } from "@/components/RankBadge";
 import { BunchProvider, useBunch } from "@/lib/bunch-context";
 import { rankFromRp } from "@/lib/types";
-import { Camera, ChefHat, Gift, Home, Trophy, UserRound } from "lucide-react";
+import { Camera, Gift, Home, MessageCircle, Trophy, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 function RankUpOverlay() {
@@ -173,7 +174,7 @@ function CompetitionResultOverlay() {
                 1st place — ${result.prizePerMember}/member prize
               </p>
             </div>
-            <p className="mt-1 text-xs text-[var(--ink-muted)]">Tap Loot to claim your reward</p>
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">Tap Rewards to claim your prize</p>
           </div>
         )}
 
@@ -184,7 +185,7 @@ function CompetitionResultOverlay() {
               className="flex-1 rounded-2xl bg-[var(--lime)] py-3.5 text-sm font-extrabold text-[var(--ink-on-bright)]"
               onClick={() => { dismiss(); goTo("rank"); }}
             >
-              View loot
+              View rewards
             </button>
           )}
           <button
@@ -201,12 +202,29 @@ function CompetitionResultOverlay() {
 }
 
 function Shell() {
-  const { screen, goTo, memberId } = useBunch();
+  const { screen, goTo, memberId, squad } = useBunch();
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Unread message tracking for Social nav badge
+  const lastSeenMsgCountRef = useRef<number>(squad?.messages.length ?? 0);
+  const [hasUnread, setHasUnread] = useState(false);
+
   useEffect(() => {
+    const count = squad?.messages.length ?? 0;
+    if (screen === "social") {
+      lastSeenMsgCountRef.current = count;
+      setHasUnread(false);
+    } else if (count > lastSeenMsgCountRef.current) {
+      setHasUnread(true);
+    }
+  }, [screen, squad?.messages.length]);
+
+  useEffect(() => {
+    // Don't scroll to top on social — it manages its own scroll
+    if (screen === "social" || screen === "chat") return;
     scrollRef.current?.scrollTo({ top: 0, behavior: "instant" });
   }, [screen]);
+
   const showNav =
     Boolean(memberId) && screen !== "join" && screen !== "waiting" && screen !== "reveal";
 
@@ -217,20 +235,22 @@ function Shell() {
     onClick: () => void;
     icon: ReactNode;
     center?: boolean;
+    badge?: boolean;
   }> = [
     {
       id: "home",
       label: "Bunch",
-      active: screen === "home" || screen === "chat" || screen === "recap" || screen === "leaderboard",
+      active: screen === "home" || screen === "recap" || screen === "leaderboard",
       onClick: () => goTo("home"),
       icon: <Home className="h-5 w-5" />,
     },
     {
-      id: "quest",
-      label: "Cook",
-      active: screen === "quest",
-      onClick: () => goTo("quest"),
-      icon: <ChefHat className="h-5 w-5" />,
+      id: "social",
+      label: "Social",
+      active: screen === "social" || screen === "chat",
+      onClick: () => goTo("social"),
+      icon: <MessageCircle className="h-5 w-5" />,
+      badge: hasUnread,
     },
     {
       id: "log",
@@ -242,7 +262,7 @@ function Shell() {
     },
     {
       id: "rank",
-      label: "Loot",
+      label: "Rewards",
       active: screen === "rank",
       onClick: () => goTo("rank"),
       icon: <Gift className="h-5 w-5" />,
@@ -268,6 +288,7 @@ function Shell() {
         {screen === "rank" && <RankScreen />}
         {screen === "recap" && <RecapScreen />}
         {screen === "chat" && <ChatScreen />}
+        {screen === "social" && <SocialScreen />}
         {screen === "profile" && <ProfileScreen />}
         {screen === "leaderboard" && <LeaderboardScreen />}
       </div>
@@ -282,7 +303,12 @@ function Shell() {
               aria-current={item.active ? "page" : undefined}
               className={`nav-tab${item.active ? " is-active" : ""}${item.center ? " is-center" : ""}`}
             >
-              <span className="nav-tab-icon">{item.icon}</span>
+              <span className="nav-tab-icon relative">
+                {item.icon}
+                {item.badge && (
+                  <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-[var(--peach)]" />
+                )}
+              </span>
               <span className="nav-tab-label">{item.label}</span>
             </button>
           ))}

@@ -44,6 +44,7 @@ export type Screen =
   | "rank"
   | "recap"
   | "chat"
+  | "social"
   | "profile"
   | "leaderboard";
 
@@ -71,6 +72,8 @@ type BunchState = {
   leaderboardPosition: number | null;
   leaderboardTotal: number | null;
   goTo: (screen: Screen) => void;
+  socialTab: "feed" | "chat";
+  setSocialTab: (tab: "feed" | "chat") => void;
   joinSquad: (name: string, code?: string) => Promise<void>;
   saveMeal: (opts: {
     shareToQuest: boolean;
@@ -120,6 +123,7 @@ export function BunchProvider({ children }: { children: ReactNode }) {
   const [leaderboardTotal, setLeaderboardTotal] = useState<number | null>(null);
   const [rankUpTo, setRankUpTo] = useState<FullRank | null>(null);
   const [globalMessages, setGlobalMessages] = useState<ChatMessage[]>([]);
+  const [socialTab, setSocialTab] = useState<"feed" | "chat">("feed");
   const prevRpRef = useRef<number | null>(null);
 
   const applyState = useCallback(
@@ -345,7 +349,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       });
       const data = await parseJson(res);
       applyState(data);
-      setScreen("chat");
+      setSocialTab("chat");
+      setScreen("social");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not share idea");
     } finally {
@@ -543,6 +548,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       leaderboardPosition,
       leaderboardTotal,
       goTo,
+      socialTab,
+      setSocialTab,
       joinSquad,
       saveMeal,
       shareExistingIdea,
@@ -573,6 +580,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       leaderboardPosition,
       leaderboardTotal,
       goTo,
+      socialTab,
+      setSocialTab,
       joinSquad,
       saveMeal,
       shareExistingIdea,

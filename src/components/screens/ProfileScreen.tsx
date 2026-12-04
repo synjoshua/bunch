@@ -219,7 +219,14 @@ export function ProfileScreen() {
         variant="secondary"
         onClick={() => goTo("rank")}
       >
-        Grocery loot & ranks
+        Rewards & ranks
+      </Button>
+      <Button
+        className="mt-2 w-full"
+        variant="secondary"
+        onClick={() => goTo("quest")}
+      >
+        Shared meals / recipes
       </Button>
 
       <button

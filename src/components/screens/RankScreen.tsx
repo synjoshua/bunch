@@ -28,7 +28,7 @@ export function RankScreen() {
   return (
     <div className="px-5 pb-8 pt-6 animate-rise">
       <ScreenHeader
-        title="Loot & ranks"
+        title="Rewards"
         subtitle="Hit goals together and climb ranks to earn grocery gift cards"
         onBack={() => goTo("home")}
       />
