@@ -9,6 +9,7 @@ import {
   DEFAULT_RANK_RP,
   DEFAULT_SESSION_CODE,
   GOAL_DAYS_PER_PERSON,
+  MACRO_FLAG_THRESHOLDS,
   QUEST_TARGET,
   RP_RULES,
   SAMPLE_MEALS,
@@ -25,6 +26,7 @@ import {
   type Session,
   type Squad,
   type SquadView,
+  type VerificationAction,
 } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
@@ -222,6 +224,34 @@ function applyTeamProgressBoost(
   void opts;
 }
 
+function checkMacroDiscrepancy(
+  protein: number,
+  carbs: number,
+  fat: number,
+  calories: number,
+): string | null {
+  if (protein > MACRO_FLAG_THRESHOLDS.maxProteinPerMeal) {
+    return `Protein (${protein}g) exceeds plausible single-meal maximum`;
+  }
+  if (calories > 0) {
+    const proteinCal = protein * 4;
+    if (proteinCal / calories > MACRO_FLAG_THRESHOLDS.maxProteinCalRatio) {
+      return `Protein accounts for ${Math.round((proteinCal / calories) * 100)}% of calories — macros inconsistent`;
+    }
+  }
+  return null;
+}
+
+function imageKey(imageDataUrl: string): string {
+  return imageDataUrl.slice(0, 100);
+}
+
+function updateSquadIntegrityStatus(squad: Squad) {
+  if (squad.integrityStatus === "disqualified") return;
+  const flagged = squad.flaggedMemberIds ?? [];
+  squad.integrityStatus = flagged.length > 0 ? "under-review" : "ok";
+}
+
 function pushMessage(
   squad: Squad,
   message: Omit<ChatMessage, "id" | "createdAt"> & { createdAt?: number },
@@ -242,6 +272,9 @@ function pushMessage(
     carbs: message.carbs,
     fat: message.fat,
     calories: message.calories,
+    verificationState: message.verificationState,
+    flagReason: message.flagReason,
+    competitiveCredit: message.competitiveCredit,
   });
   if (messages.length > 80) {
     squad.messages = messages.slice(-80);
@@ -397,6 +430,9 @@ function toSquadView(session: Session, squad: Squad, youId: string): SquadView {
     competitionEndsAt: session.competitionEndsAt,
     lastResult: squad.lastResult ?? null,
     competitiveRosterIds: squad.competitiveRosterIds,
+    integrityStatus: squad.integrityStatus ?? "ok",
+    flaggedMemberCount: (squad.flaggedMemberIds ?? []).length,
+    flaggedMemberIds: squad.flaggedMemberIds ?? [],
   };
 }
 
@@ -507,6 +543,21 @@ export function logMeal(input: {
     Math.min(1500, Math.round(input.calories ?? protein * 4 + carbs * 4 + fat * 9)),
   );
 
+  // ── Integrity checks ──────────────────────────────────────────────────────
+  const macroFlag = checkMacroDiscrepancy(protein, carbs, fat, calories);
+  let dupFlag: string | null = null;
+  if (!macroFlag && input.imageDataUrl?.startsWith("data:")) {
+    const key = imageKey(input.imageDataUrl);
+    if (!squad.usedImageKeys) squad.usedImageKeys = [];
+    if (squad.usedImageKeys.includes(key)) {
+      dupFlag = "Duplicate meal image detected";
+    } else {
+      squad.usedImageKeys.push(key);
+    }
+  }
+  const isFlagged = !!(macroFlag ?? dupFlag);
+  const flagReason = macroFlag ?? dupFlag ?? undefined;
+
   pushMessage(squad, {
     authorId: member.id,
     authorName: member.name,
@@ -522,7 +573,26 @@ export function logMeal(input: {
     carbs,
     fat,
     calories,
+    verificationState: isFlagged ? "flagged" : "pending",
+    flagReason,
+    competitiveCredit: !isFlagged,
   });
+
+  if (isFlagged) {
+    if (!squad.flaggedMemberIds) squad.flaggedMemberIds = [];
+    if (!squad.flaggedMemberIds.includes(member.id)) {
+      squad.flaggedMemberIds.push(member.id);
+    }
+    updateSquadIntegrityStatus(squad);
+    pushMessage(squad, {
+      authorId: "system",
+      authorName: "bunch",
+      authorShort: "B",
+      authorColor: "#FF6B6B",
+      text: `${member.name}'s meal is under review: ${flagReason}`,
+      kind: "system",
+    });
+  }
 
   let justShared = false;
   if (input.shareToQuest && !member.sharedQuestToday) {
@@ -958,6 +1028,7 @@ export function getLiveBoard(sessionCode: string): {
         reward: rank.reward,
         competitiveScore: bunchScoreFor(squad, session),
         isFirstPlace: session.firstPlaceSquadIds?.includes(squad.id) ?? false,
+        integrityStatus: squad.integrityStatus ?? "ok",
       } satisfies LiveSquadCard;
     });
 
@@ -1006,14 +1077,16 @@ export function finalizeCompetition(sessionCode: string) {
     return getLiveBoard(sessionCode);
   }
 
-  const sortedSquads = Object.values(session.squads).sort(
+  const allSquads = Object.values(session.squads).sort(
     (a, b) => bunchScoreFor(b, session) - bunchScoreFor(a, session),
   );
-  const total = sortedSquads.length;
+  const eligibleSquads = allSquads.filter((s) => s.integrityStatus !== "disqualified");
+  const disqualifiedSquads = allSquads.filter((s) => s.integrityStatus === "disqualified");
+  const total = eligibleSquads.length;
   const competitionId = session.competitionId ?? randomUUID();
   const firstPlaceSquadIds: string[] = [];
 
-  sortedSquads.forEach((squad, idx) => {
+  eligibleSquads.forEach((squad, idx) => {
     const placement = idx + 1;
     const rpBefore = squad.rankRp ?? DEFAULT_RANK_RP;
     const rpDelta = computeRpDelta(placement, total);
@@ -1026,7 +1099,7 @@ export function finalizeCompetition(sessionCode: string) {
       competitionId,
       finalizedAt: Date.now(),
       placement,
-      totalSquads: total,
+      totalSquads: allSquads.length,
       rpDelta,
       rankRpBefore: rpBefore,
       rankRpAfter: rpAfter,
@@ -1045,6 +1118,32 @@ export function finalizeCompetition(sessionCode: string) {
       text: isFirstPlace
         ? `Competition over — you finished 1st of ${total}! +${rpDelta} RP and $${COMPETITION_PRIZE_PER_MEMBER}/member prize.`
         : `Competition over — ${placement} of ${total}. ${rpDelta >= 0 ? "+" : ""}${rpDelta} RP.`,
+      kind: "system",
+    });
+  });
+
+  disqualifiedSquads.forEach((squad) => {
+    const rpBefore = squad.rankRp ?? DEFAULT_RANK_RP;
+    const result: CompetitionResult = {
+      competitionId,
+      finalizedAt: Date.now(),
+      placement: allSquads.length,
+      totalSquads: allSquads.length,
+      rpDelta: 0,
+      rankRpBefore: rpBefore,
+      rankRpAfter: rpBefore,
+      isFirstPlace: false,
+      prizePerMember: 0,
+    };
+    if (!squad.resultHistory) squad.resultHistory = [];
+    squad.resultHistory.push(result);
+    squad.lastResult = result;
+    pushMessage(squad, {
+      authorId: "system",
+      authorName: "bunch",
+      authorShort: "B",
+      authorColor: "#FF6B6B",
+      text: "Competition over — this bunch was disqualified and received no RP.",
       kind: "system",
     });
   });
@@ -1093,6 +1192,62 @@ export function resetSession(sessionCode: string) {
   };
   saveStore(store);
   return { ok: true, sessionCode: key };
+}
+
+export function applyVerificationAction(input: {
+  sessionCode: string;
+  squadId: string;
+  messageId: string;
+  action: VerificationAction;
+}): { ok: boolean } {
+  const session = ensureSession(input.sessionCode);
+  const squad = session.squads[input.squadId];
+  if (!squad) throw new Error("Squad not found.");
+
+  if (input.action === "disqualify-squad") {
+    squad.integrityStatus = "disqualified";
+    if (!(squad.flaggedMemberIds ?? []).length) {
+      squad.flaggedMemberIds = [...squad.memberIds];
+    }
+    pushMessage(squad, {
+      authorId: "system",
+      authorName: "bunch",
+      authorShort: "B",
+      authorColor: "#FF6B6B",
+      text: "This bunch has been disqualified from competition due to integrity violations.",
+      kind: "system",
+    });
+    touch(session);
+    return { ok: true };
+  }
+
+  const messages = ensureMessages(squad);
+  const msg = messages.find((m) => m.id === input.messageId);
+  if (!msg) throw new Error("Message not found.");
+
+  if (input.action === "approve") {
+    msg.verificationState = "approved";
+    msg.competitiveCredit = true;
+    delete msg.flagReason;
+    const hasOtherFlags = messages.some(
+      (m) => m.id !== msg.id && m.authorId === msg.authorId && m.verificationState === "flagged",
+    );
+    if (!hasOtherFlags && squad.flaggedMemberIds) {
+      squad.flaggedMemberIds = squad.flaggedMemberIds.filter((id) => id !== msg.authorId);
+    }
+    updateSquadIntegrityStatus(squad);
+  } else if (input.action === "flag") {
+    msg.verificationState = "flagged";
+    msg.competitiveCredit = false;
+    if (!squad.flaggedMemberIds) squad.flaggedMemberIds = [];
+    if (!squad.flaggedMemberIds.includes(msg.authorId)) {
+      squad.flaggedMemberIds.push(msg.authorId);
+    }
+    updateSquadIntegrityStatus(squad);
+  }
+
+  touch(session);
+  return { ok: true };
 }
 
 // ─── Scenario Seeding ──────────────────────────────────────────────────────
@@ -1555,6 +1710,82 @@ function seedScenarioPD(session: Session): ScenarioResult {
   };
 }
 
+/** PE — Integrity flag demo: one squad has a flagged high-protein meal, appears under-review. */
+function seedScenarioPE(session: Session): ScenarioResult {
+  const squads = [
+    { name: "Plate Patrol", proteins: [120, 108, 90, 72],  rankRp: 650, open: true },
+    { name: "Iron Crew",    proteins: [120, 108, 90, 72],  rankRp: 500, open: false },
+  ];
+  const memberNames = [
+    ["Maya", "Leo", "Sam", "Jordan"],
+    ["Avery", "Riley", "Casey", "Quinn"],
+  ];
+
+  for (let si = 0; si < squads.length; si++) {
+    const def = squads[si];
+    const squad = createSquad(session);
+    squad.name = def.name;
+    squad.rankRp = def.rankRp;
+    squad.open = def.open;
+    const names = memberNames[si];
+    def.proteins.forEach((protein, i) => {
+      addDemoBot(session, squad, names[i], {
+        protein, goalDone: protein >= 120, shared: protein > 60,
+        goalDaysDone: protein > 60 ? 3 : 0, colorIdx: i + si,
+      });
+    });
+
+    if (si === 1) {
+      // Iron Crew: Quinn logged an implausibly high protein amount — seed the flag
+      const quinnId = squad.memberIds[3];
+      const quinn = session.members[quinnId];
+      if (quinn) {
+        const flaggedMsg = {
+          authorId: quinn.id,
+          authorName: quinn.name,
+          authorShort: quinn.short,
+          authorColor: quinn.color,
+          text: `Logged Protein shake · P 350g · C 10g · F 5g`,
+          kind: "meal" as const,
+          image: SAMPLE_MEALS[1].image,
+          mealTitle: "Protein shake",
+          protein: 350,
+          carbs: 10,
+          fat: 5,
+          calories: 165,
+          verificationState: "flagged" as const,
+          flagReason: "Protein (350g) exceeds plausible single-meal maximum",
+          competitiveCredit: false,
+        };
+        pushMessage(squad, flaggedMsg);
+        if (!squad.flaggedMemberIds) squad.flaggedMemberIds = [];
+        squad.flaggedMemberIds.push(quinn.id);
+        updateSquadIntegrityStatus(squad);
+        pushMessage(squad, {
+          authorId: "system",
+          authorName: "bunch",
+          authorShort: "B",
+          authorColor: "#FF6B6B",
+          text: `${quinn.name}'s meal is under review: Protein (350g) exceeds plausible single-meal maximum`,
+          kind: "system",
+        });
+      }
+    }
+  }
+
+  session.demoStarted = true;
+  session.competitionId = randomUUID();
+  session.competitionFinalized = false;
+  session.competitionEndsAt = Date.now() + 15 * 60 * 1000;
+  touch(session);
+  return {
+    ok: true,
+    sessionCode: session.code,
+    scenario: "PE",
+    instructions: `Participants join code "${session.code}". Iron Crew has a flagged meal (Quinn, 350g protein) — they appear "Under review" in the global leaderboard. Use the Integrity Controls to disqualify them and run Finalize to confirm RP is blocked.`,
+  };
+}
+
 export function seedScenario(scenarioId: string, sessionCode: string): ScenarioResult {
   resetSession(sessionCode);
   const store = loadStore();
@@ -1573,6 +1804,7 @@ export function seedScenario(scenarioId: string, sessionCode: string): ScenarioR
     case "PB": return seedScenarioPB(session);
     case "PC": return seedScenarioPC(session);
     case "PD": return seedScenarioPD(session);
+    case "PE": return seedScenarioPE(session);
     default:
       touch(session);
       return {

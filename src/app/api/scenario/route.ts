@@ -1,4 +1,5 @@
-import { finalizeCompetition, getLiveBoard, resetSession, seedScenario, setHeroDemo, startNewCompetitionPeriod } from "@/lib/session-store";
+import { applyVerificationAction, finalizeCompetition, getLiveBoard, resetSession, seedScenario, setHeroDemo, startNewCompetitionPeriod } from "@/lib/session-store";
+import { type VerificationAction } from "@/lib/types";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -11,6 +12,9 @@ export async function POST(request: Request) {
       scenarioId?: string;
       sessionCode?: string;
       heroState?: string | null;
+      squadId?: string;
+      messageId?: string;
+      verifyAction?: string;
     };
     const sessionCode = body.sessionCode ?? "BUNCH";
 
@@ -36,6 +40,20 @@ export async function POST(request: Request) {
 
     if (body.action === "newPeriod") {
       return NextResponse.json(startNewCompetitionPeriod(sessionCode));
+    }
+
+    if (body.action === "verify") {
+      if (!body.squadId) {
+        return NextResponse.json({ error: "squadId required" }, { status: 400 });
+      }
+      return NextResponse.json(
+        applyVerificationAction({
+          sessionCode,
+          squadId: body.squadId,
+          messageId: body.messageId ?? "",
+          action: (body.verifyAction ?? "approve") as VerificationAction,
+        }),
+      );
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });

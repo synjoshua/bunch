@@ -4,7 +4,7 @@ import { RankBadge } from "@/components/RankBadge";
 import { ProgressBar, ScreenHeader } from "@/components/ui";
 import { useBunch } from "@/lib/bunch-context";
 import { rankFromRp, type LiveSquadCard } from "@/lib/types";
-import { Globe, Trophy, Users } from "lucide-react";
+import { AlertTriangle, Flag, Globe, Trophy, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
 type Tab = "bunch" | "global";
@@ -93,6 +93,28 @@ export function LeaderboardScreen() {
       {/* ── MY BUNCH TAB ── */}
       {tab === "bunch" && (
         <div className="mt-4 space-y-2">
+          {/* Integrity warning banner */}
+          {squad.integrityStatus === "disqualified" && (
+            <div className="flex items-start gap-2 rounded-[var(--radius-md)] border border-red-500/40 bg-red-500/10 px-3 py-2.5">
+              <Flag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+              <div>
+                <p className="text-xs font-bold text-red-400">Disqualified from competition</p>
+                <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">This bunch will not receive RP at finalization.</p>
+              </div>
+            </div>
+          )}
+          {squad.integrityStatus === "under-review" && (
+            <div className="flex items-start gap-2 rounded-[var(--radius-md)] border border-amber-400/40 bg-amber-400/10 px-3 py-2.5">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <div>
+                <p className="text-xs font-bold text-amber-400">Integrity review in progress</p>
+                <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
+                  {squad.flaggedMemberCount} meal{squad.flaggedMemberCount !== 1 ? "s" : ""} flagged for review.
+                  RP eligibility may be affected.
+                </p>
+              </div>
+            </div>
+          )}
           {/* Collective score */}
           <div className="rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--card-solid)] px-3 py-3">
             <div className="flex items-center justify-between">
@@ -118,13 +140,16 @@ export function LeaderboardScreen() {
 
           {withPlacement.map((m) => {
             const isYou = m.id === you.id;
+            const isFlagged = squad.flaggedMemberIds?.includes(m.id) ?? false;
             return (
               <div
                 key={m.id}
                 className={`flex items-center gap-3 rounded-[var(--radius-md)] border px-3 py-3 ${
                   isYou
                     ? "border-[var(--ralli)] bg-[var(--surface)]"
-                    : "border-[var(--line)] bg-[var(--card-solid)]"
+                    : isFlagged
+                      ? "border-amber-400/30 bg-[var(--card-solid)]"
+                      : "border-[var(--line)] bg-[var(--card-solid)]"
                 }`}
               >
                 <PlacementBadge place={m.placement} />
@@ -150,6 +175,11 @@ export function LeaderboardScreen() {
                     {m.competitiveOptOut && (
                       <span className="ml-1.5 text-[10px] text-[var(--peach)]">
                         opted out
+                      </span>
+                    )}
+                    {isFlagged && (
+                      <span className="ml-1.5 text-[10px] text-amber-400">
+                        flagged
                       </span>
                     )}
                   </p>
@@ -202,9 +232,14 @@ export function LeaderboardScreen() {
               </p>
             </div>
           ) : (
-            [...globalSquads]
-              .sort((a, b) => b.competitiveScore - a.competitiveScore)
-              .map((s, i) => {
+            (() => {
+              const eligible = [...globalSquads]
+                .filter((s) => !s.integrityStatus || s.integrityStatus === "ok")
+                .sort((a, b) => b.competitiveScore - a.competitiveScore);
+              const underReview = globalSquads.filter((s) => s.integrityStatus === "under-review");
+              const disqualified = globalSquads.filter((s) => s.integrityStatus === "disqualified");
+
+              const renderCard = (s: LiveSquadCard, place: number, dimmed = false) => {
                 const isMySquad = s.id === squad.id;
                 const squadRank = rankFromRp(s.rankRp);
                 return (
@@ -213,10 +248,12 @@ export function LeaderboardScreen() {
                     className={`flex items-center gap-3 rounded-[var(--radius-md)] border px-3 py-3 ${
                       isMySquad
                         ? "border-[var(--ralli)] bg-[var(--surface)]"
-                        : "border-[var(--line)] bg-[var(--card-solid)]"
+                        : dimmed
+                          ? "border-[var(--line)] bg-[var(--card-solid)] opacity-70"
+                          : "border-[var(--line)] bg-[var(--card-solid)]"
                     }`}
                   >
-                    <PlacementBadge place={i + 1} />
+                    <PlacementBadge place={place} />
                     <RankBadge
                       tier={squadRank.tier}
                       division={squadRank.isMaster ? undefined : squadRank.division}
@@ -235,24 +272,125 @@ export function LeaderboardScreen() {
                         )}
                       </p>
                       <div className="mt-1">
-                        <ProgressBar
-                          value={s.competitiveScore}
-                          max={100}
-                          tone="purple"
-                        />
+                        <ProgressBar value={s.competitiveScore} max={100} tone="purple" />
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="font-display text-xl leading-none text-[var(--ink)]">
                         {s.competitiveScore}
                       </p>
-                      <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">
-                        /100 pts
-                      </p>
+                      <p className="mt-0.5 text-[10px] text-[var(--ink-faint)]">/100 pts</p>
                     </div>
                   </div>
                 );
-              })
+              };
+
+              return (
+                <>
+                  {eligible.map((s, i) => renderCard(s, i + 1))}
+
+                  {underReview.length > 0 && (
+                    <>
+                      <div className="flex items-center gap-2 pt-2">
+                        <AlertTriangle className="h-3 w-3 text-amber-400" />
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                          Under review
+                        </p>
+                      </div>
+                      {underReview.map((s) => {
+                        const isMySquad = s.id === squad.id;
+                        const squadRank = rankFromRp(s.rankRp);
+                        return (
+                          <div
+                            key={s.id}
+                            className={`flex items-center gap-3 rounded-[var(--radius-md)] border px-3 py-3 ${
+                              isMySquad
+                                ? "border-amber-400/50 bg-amber-400/5"
+                                : "border-amber-400/20 bg-[var(--card-solid)]"
+                            }`}
+                          >
+                            <div className="flex h-7 w-7 shrink-0 items-center justify-center">
+                              <AlertTriangle className="h-4 w-4 text-amber-400" />
+                            </div>
+                            <RankBadge
+                              tier={squadRank.tier}
+                              division={squadRank.isMaster ? undefined : squadRank.division}
+                              size="sm"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold text-[var(--ink)]">
+                                {s.name}
+                                {isMySquad && (
+                                  <span className="ml-1.5 text-[10px] font-bold text-[var(--ralli)]">you</span>
+                                )}
+                                <span className="ml-1.5 text-[10px] text-amber-400">review</span>
+                              </p>
+                              <div className="mt-1">
+                                <ProgressBar value={s.competitiveScore} max={100} tone="amber" />
+                              </div>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <p className="font-display text-xl leading-none text-[var(--ink-muted)]">
+                                {s.competitiveScore}
+                              </p>
+                              <p className="mt-0.5 text-[10px] text-amber-400">pending</p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {disqualified.length > 0 && (
+                    <>
+                      <div className="flex items-center gap-2 pt-2">
+                        <Flag className="h-3 w-3 text-red-400" />
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-red-400">
+                          Disqualified
+                        </p>
+                      </div>
+                      {disqualified.map((s) => {
+                        const isMySquad = s.id === squad.id;
+                        const squadRank = rankFromRp(s.rankRp);
+                        return (
+                          <div
+                            key={s.id}
+                            className={`flex items-center gap-3 rounded-[var(--radius-md)] border px-3 py-3 opacity-60 ${
+                              isMySquad
+                                ? "border-red-500/40 bg-red-500/5"
+                                : "border-red-500/20 bg-[var(--card-solid)]"
+                            }`}
+                          >
+                            <div className="flex h-7 w-7 shrink-0 items-center justify-center">
+                              <Flag className="h-4 w-4 text-red-400" />
+                            </div>
+                            <RankBadge
+                              tier={squadRank.tier}
+                              division={squadRank.isMaster ? undefined : squadRank.division}
+                              size="sm"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold text-[var(--ink-muted)] line-through">
+                                {s.name}
+                                {isMySquad && (
+                                  <span className="ml-1.5 text-[10px] font-bold text-[var(--ralli)] no-underline">you</span>
+                                )}
+                              </p>
+                              <p className="text-[10px] text-red-400">Disqualified · no RP</p>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <p className="font-display text-xl leading-none text-[var(--ink-faint)] line-through">
+                                {s.competitiveScore}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </>
+                  )}
+                </>
+              );
+            })()
           )}
         </div>
       )}

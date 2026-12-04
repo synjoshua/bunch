@@ -41,6 +41,15 @@ export const RP_RULES = {
 
 export const COMPETITION_PRIZE_PER_MEMBER = 5;
 
+export const MACRO_FLAG_THRESHOLDS = {
+  /** Flag if a single meal logs more than this many grams of protein */
+  maxProteinPerMeal: 200,
+  /** Flag if protein calories exceed this fraction of total calories */
+  maxProteinCalRatio: 0.85,
+} as const;
+
+export type VerificationAction = "approve" | "flag" | "disqualify-squad";
+
 export type CompetitionResult = {
   competitionId: string;
   finalizedAt: number;
@@ -155,6 +164,12 @@ export type ChatMessage = {
   carbs?: number;
   fat?: number;
   calories?: number;
+  /** Integrity verification state for meal messages */
+  verificationState?: "pending" | "approved" | "flagged";
+  /** Human-readable reason when verificationState === "flagged" */
+  flagReason?: string;
+  /** False when meal is excluded from competitive scoring (flagged) */
+  competitiveCredit?: boolean;
 };
 
 export type Member = {
@@ -201,6 +216,12 @@ export type Squad = {
   /** Result from the most recent finalized competition */
   lastResult?: CompetitionResult;
   resultHistory?: CompetitionResult[];
+  /** Competitive integrity state; "disqualified" blocks RP at finalization */
+  integrityStatus?: "ok" | "under-review" | "disqualified";
+  /** Member IDs with at least one flagged meal */
+  flaggedMemberIds?: string[];
+  /** Fingerprints of images already used this period — duplicate detection */
+  usedImageKeys?: string[];
 };
 
 export type Session = {
@@ -269,6 +290,9 @@ export type SquadView = {
   /** Result from the most recent finalized competition */
   lastResult?: CompetitionResult | null;
   competitiveRosterIds?: string[];
+  integrityStatus?: "ok" | "under-review" | "disqualified";
+  flaggedMemberCount?: number;
+  flaggedMemberIds?: string[];
 };
 
 export type LiveSquadCard = {
@@ -288,6 +312,7 @@ export type LiveSquadCard = {
   /** Average of all members' capped individual scores (0–100) */
   competitiveScore: number;
   isFirstPlace?: boolean;
+  integrityStatus?: "ok" | "under-review" | "disqualified";
 };
 
 /** Legacy alias */

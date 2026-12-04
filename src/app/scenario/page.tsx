@@ -81,11 +81,29 @@ const P_SCENARIOS: ScenarioDef[] = [
   },
 ];
 
+const I_SCENARIOS: ScenarioDef[] = [
+  {
+    id: "PE",
+    label: "Integrity flag",
+    description:
+      "Iron Crew has a flagged meal (Quinn logged 350g protein — auto-flagged). They appear Under Review in the global leaderboard. Use Integrity Controls to disqualify them.",
+    code: "DEMO-PE",
+    color: "#FFAE98",
+  },
+];
+
 type BoardStatus = {
   humanCount: number;
   squadCount: number;
   demoStarted: boolean;
-  squads: Array<{ name: string; rankPoints: number; rankLabel: string; memberCount: number }>;
+  squads: Array<{
+    id: string;
+    name: string;
+    rankPoints: number;
+    rankLabel: string;
+    memberCount: number;
+    integrityStatus?: string;
+  }>;
 };
 
 export default function ScenarioPage() {
@@ -264,6 +282,101 @@ export default function ScenarioPage() {
               </button>
             </div>
           ))}
+        </div>
+
+        {/* Part 03 — Integrity scenarios */}
+        <p className="mt-8 font-display text-xl text-[var(--ink)]">Part 03 — Integrity</p>
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">Competitive integrity flags, disqualification, and RP gating.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {I_SCENARIOS.map((s) => (
+            <div
+              key={s.id}
+              className="rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold text-[#17151f]"
+                  style={{ background: s.color }}
+                >
+                  {s.id}
+                </div>
+                <span className="rounded-full border border-[var(--line)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--ink-faint)]">
+                  {s.code}
+                </span>
+              </div>
+              <p className="mt-3 font-display text-lg text-[var(--ink)]">{s.label}</p>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
+                {s.description}
+              </p>
+              <button
+                type="button"
+                disabled={loading !== null}
+                onClick={() => void loadScenario(s)}
+                className="mt-4 w-full rounded-full bg-[var(--surface)] py-2.5 text-sm font-extrabold text-[var(--ink)] disabled:opacity-50"
+                style={loading === s.id ? { opacity: 0.6 } : undefined}
+              >
+                {loading === s.id ? "Loading…" : `Load ${s.id}`}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Integrity controls */}
+        <div className="mt-6 rounded-[24px] border border-[var(--card-border)] bg-[var(--card)] p-5">
+          <p className="font-display text-xl text-[var(--ink)]">Integrity controls</p>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            Applies to session <code className="font-bold">{customCode}</code>
+          </p>
+          {status?.squads && status.squads.length > 0 ? (
+            <div className="mt-4 space-y-2">
+              {status.squads.map((sq) => (
+                <div
+                  key={sq.id}
+                  className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-[var(--ink)]">{sq.name}</p>
+                    <p className="text-[10px] text-[var(--ink-faint)]">
+                      {sq.rankLabel} · {sq.memberCount} members
+                      {sq.integrityStatus && sq.integrityStatus !== "ok" && (
+                        <span className={`ml-2 font-bold ${sq.integrityStatus === "disqualified" ? "text-red-400" : "text-amber-400"}`}>
+                          {sq.integrityStatus === "disqualified" ? "Disqualified" : "Under review"}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={loading !== null || sq.integrityStatus === "disqualified"}
+                    onClick={async () => {
+                      setLoading(`dq-${sq.id}`);
+                      try {
+                        await fetch("/api/scenario", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            action: "verify",
+                            sessionCode: customCode,
+                            squadId: sq.id,
+                            verifyAction: "disqualify-squad",
+                          }),
+                        });
+                        setResult({ message: `${sq.name} disqualified on ${customCode}.` });
+                        void fetchStatus(customCode);
+                      } finally {
+                        setLoading(null);
+                      }
+                    }}
+                    className="shrink-0 rounded-full border border-red-500/40 px-3 py-1 text-[10px] font-bold text-red-400 disabled:opacity-40"
+                  >
+                    {sq.integrityStatus === "disqualified" ? "DQ'd" : "Disqualify"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 text-xs text-[var(--ink-faint)]">Load a scenario or refresh to see squads.</p>
+          )}
         </div>
 
         {/* Competition controls */}

@@ -12,6 +12,7 @@ import {
   type SquadView,
 } from "@/lib/types";
 import {
+  AlertTriangle,
   Camera,
   CheckCircle2,
   Gift,
@@ -22,7 +23,6 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
-
 
 function todayLabel() {
   return new Date().toLocaleDateString("en-US", {
@@ -42,6 +42,48 @@ function timeLeftLabel(endsAt?: number): string | null {
   return hours >= 1 ? `${hours}h left` : "< 1h left";
 }
 
+// ── Circular protein progress ring ─────────────────────────────────────────
+
+function ProteinRing({ value, max, size = 80 }: { value: number; max: number; size?: number }) {
+  const strokeWidth = 5;
+  const r = size / 2 - strokeWidth;
+  const circumference = 2 * Math.PI * r;
+  const pct = Math.min(1, value / Math.max(1, max));
+  const offset = circumference * (1 - pct);
+  const cx = size / 2;
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      className="shrink-0"
+      style={{ transform: "rotate(-90deg)" }}
+      aria-hidden
+    >
+      <circle
+        cx={cx}
+        cy={cx}
+        r={r}
+        fill="none"
+        stroke="rgba(255,255,255,0.08)"
+        strokeWidth={strokeWidth}
+      />
+      <circle
+        cx={cx}
+        cy={cx}
+        r={r}
+        fill="none"
+        stroke="var(--lime)"
+        strokeWidth={strokeWidth}
+        strokeDasharray={circumference}
+        strokeDashoffset={offset}
+        strokeLinecap="round"
+        style={{ transition: "stroke-dashoffset 0.7s ease-out" }}
+      />
+    </svg>
+  );
+}
+
 // ── Hero state resolution ──────────────────────────────────────────────────
 
 type HeroStateId =
@@ -55,18 +97,14 @@ type HeroStateId =
 
 function resolveHeroState(you: Member, squad: SquadView): HeroStateId {
   if (squad.heroDemo) return squad.heroDemo as HeroStateId;
-
   if (squad.canRedeemGift && !squad.giftRedeemed) return "reward-unlocked";
-
   if (you.goalDayComplete) return "goal-complete";
-
   const lastUserMeal = [...squad.messages]
     .filter((m) => m.kind === "meal" && m.authorId === you.id)
     .at(-1);
   if (lastUserMeal && Date.now() - lastUserMeal.createdAt < 3 * 60 * 1000) {
     return "just-logged";
   }
-
   if (you.mealLogged) return "in-progress";
   return "default";
 }
@@ -75,31 +113,37 @@ function resolveHeroState(you: Member, squad: SquadView): HeroStateId {
 
 function DefaultHero({ you, onLog }: { you: Member; onLog: () => void }) {
   return (
-    <div className="relative overflow-hidden rounded-[var(--radius-xl)]" style={{ minHeight: 136 }}>
+    <div
+      className="relative overflow-hidden rounded-[var(--radius-xl)]"
+      style={{ minHeight: 148 }}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={FOOD_SHOTS[0]}
         alt=""
         className="absolute inset-0 h-full w-full object-cover"
-        style={{ filter: "blur(2px) brightness(0.32)", transform: "scale(1.05)" }}
+        style={{ filter: "blur(2px) brightness(0.3)", transform: "scale(1.05)" }}
       />
-      <div className="relative flex flex-col justify-between p-4" style={{ minHeight: 136 }}>
+      <div
+        className="relative flex flex-col justify-between p-5"
+        style={{ minHeight: 148 }}
+      >
         <div>
-          <h2 className="text-[1.35rem] font-extrabold leading-[1.1] text-white">
+          <h2 className="text-xl font-extrabold leading-snug text-white">
             What&apos;s on your plate?
           </h2>
-          <p className="mt-1 text-xs text-white/65">
+          <p className="mt-1.5 text-sm text-white/65">
             Homemade, takeout, a snack—share it.
           </p>
         </div>
         <button
           type="button"
           onClick={onLog}
-          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-sm font-extrabold"
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-sm font-extrabold"
           style={{ background: "var(--lime)", color: "#17151f" }}
         >
-          <Camera className="h-3.5 w-3.5" strokeWidth={2.5} />
-          {you.mealLogged ? "Log another" : "Log a meal"}
+          <Camera className="h-4 w-4" strokeWidth={2.5} />
+          Log a meal
         </button>
       </div>
     </div>
@@ -129,25 +173,31 @@ function JustLoggedHero({
         <img
           src={image}
           alt=""
-          className="h-[56px] w-[56px] shrink-0 rounded-xl object-cover"
+          className="h-16 w-16 shrink-0 rounded-xl object-cover"
         />
         <div className="min-w-0 flex-1">
           <span
-            className="rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+            className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold"
             style={{ background: "var(--lime)", color: "#17151f" }}
           >
             +{proteinAdded}g protein
           </span>
-          <p className="mt-1 truncate text-sm font-bold text-[var(--ink)]">
+          <p className="mt-1.5 truncate text-sm font-bold text-[var(--ink)]">
             {lastMeal?.mealTitle || "Meal logged"}
           </p>
-          <p className="text-[11px] text-[var(--ink-muted)]">
-            {remaining > 0 ? `${remaining}g left to hit your goal` : "Goal day — nice work"}
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+            {remaining > 0
+              ? `${remaining}g left to hit your goal`
+              : "Goal day — nice work"}
           </p>
         </div>
       </div>
-      <div className="border-t border-[var(--line)] px-4 py-2">
-        <button type="button" onClick={onLog} className="text-xs font-bold text-[var(--lime)]">
+      <div className="border-t border-[var(--line)] px-4 py-3">
+        <button
+          type="button"
+          onClick={onLog}
+          className="text-xs font-bold text-[var(--lime)]"
+        >
           Log another →
         </button>
       </div>
@@ -174,24 +224,24 @@ function InProgressHero({
         <img
           src={recipe.image}
           alt={recipe.name}
-          className="h-[96px] w-[96px] shrink-0 object-cover"
+          className="h-28 w-28 shrink-0 object-cover"
         />
-        <div className="flex flex-1 flex-col justify-between p-3">
+        <div className="flex flex-1 flex-col justify-between p-4">
           <div>
             <p className="text-[9px] font-extrabold uppercase tracking-widest text-[var(--ink-faint)]">
               Try this
             </p>
-            <p className="mt-0.5 text-sm font-bold text-[var(--ink)]">{recipe.name}</p>
-            <p className="text-[11px] text-[var(--ink-muted)]">
+            <p className="mt-1 text-sm font-bold text-[var(--ink)]">{recipe.name}</p>
+            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
               +{recipe.protein}g · {recipe.tip}
             </p>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[11px] text-[var(--ink-muted)]">{remaining}g to go</span>
+            <span className="text-xs text-[var(--ink-muted)]">{remaining}g to go</span>
             <button
               type="button"
               onClick={onLog}
-              className="rounded-full px-3 py-1 text-[11px] font-extrabold"
+              className="rounded-full px-3 py-1.5 text-xs font-extrabold"
               style={{ background: "var(--lime)", color: "#17151f" }}
             >
               Log a meal
@@ -218,26 +268,30 @@ function GoalCompleteHero({
 
   return (
     <div
-      className="overflow-hidden rounded-[var(--radius-xl)] p-4"
+      className="overflow-hidden rounded-[var(--radius-xl)] p-5"
       style={{ background: "linear-gradient(135deg, #1f3010 0%, #17230c 100%)" }}
     >
       <div className="flex items-center gap-3">
         <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
           style={{ background: "var(--lime)" }}
         >
-          <CheckCircle2 className="h-4 w-4" style={{ color: "#17151f" }} strokeWidth={2.5} />
+          <CheckCircle2
+            className="h-5 w-5"
+            style={{ color: "#17151f" }}
+            strokeWidth={2.5}
+          />
         </span>
         <div className="min-w-0">
           <p className="text-sm font-extrabold" style={{ color: "var(--lime)" }}>
             Goal day complete
           </p>
-          <p className="text-[11px] text-[var(--ink-muted)]">
-            {you.personalProtein}g protein · {you.goalDaysDone}/{you.goalDaysPlanned} days this week
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+            {you.personalProtein}g protein today · {you.goalDaysDone}/{you.goalDaysPlanned} days this week
           </p>
         </div>
       </div>
-      <p className="mt-2.5 text-[11px] text-[var(--ink-faint)]">
+      <p className="mt-3 text-xs text-[var(--ink-faint)]">
         {teammates.length > 0
           ? `${teammates.length} teammate${teammates.length > 1 ? "s" : ""} also hit their goal today.`
           : "Logging more meals won't change your goal — you've got it."}
@@ -245,7 +299,7 @@ function GoalCompleteHero({
       <button
         type="button"
         onClick={onLeaderboard}
-        className="mt-2 text-xs font-bold"
+        className="mt-3 text-xs font-bold"
         style={{ color: "var(--lime)" }}
       >
         See how your bunch is doing →
@@ -265,25 +319,25 @@ function RewardUnlockedHero({
 
   return (
     <div
-      className="overflow-hidden rounded-[var(--radius-xl)] p-4"
+      className="overflow-hidden rounded-[var(--radius-xl)] p-5"
       style={{ background: "linear-gradient(135deg, #2d2510 0%, #201a09 100%)" }}
     >
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
             style={{ background: "linear-gradient(135deg,#FFE9A8,#E8A820)" }}
           >
-            <Gift className="h-4.5 w-4.5 text-[#17151f]" strokeWidth={2} />
+            <Gift className="h-5 w-5 text-[#17151f]" strokeWidth={2} />
           </span>
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wide text-[#E8A820]">
               Gift card unlocked
             </p>
-            <p className="text-2xl font-bold leading-tight text-[var(--ink)]">
+            <p className="mt-0.5 text-2xl font-bold leading-tight text-[var(--ink)]">
               ${squad.giftAmount}
             </p>
-            <p className="text-[11px] text-[var(--ink-muted)]">
+            <p className="text-xs text-[var(--ink-muted)]">
               {rank.label} rank · grocery gift card
             </p>
           </div>
@@ -291,7 +345,7 @@ function RewardUnlockedHero({
         <button
           type="button"
           onClick={onRank}
-          className="shrink-0 rounded-full px-4 py-2 text-sm font-extrabold"
+          className="shrink-0 rounded-full px-4 py-2.5 text-sm font-extrabold"
           style={{ background: "var(--lime)", color: "#17151f" }}
         >
           Redeem →
@@ -309,17 +363,19 @@ function WeeklyRecapHero({
   onRecap: () => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
-      <div className="flex items-center gap-2.5">
+    <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)] p-5">
+      <div className="flex items-center gap-3">
         <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
           style={{ background: "var(--ralli)" }}
         >
-          <Trophy className="h-4 w-4 text-white" strokeWidth={2} />
+          <Trophy className="h-5 w-5 text-white" strokeWidth={2} />
         </span>
         <div>
-          <p className="text-sm font-bold text-[var(--ink)]">Week {squad.weekNumber} recap ready</p>
-          <p className="text-[11px] text-[var(--ink-muted)]">
+          <p className="text-sm font-bold text-[var(--ink)]">
+            Week {squad.weekNumber} recap ready
+          </p>
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
             {squad.weeklyGoalDays} goal-days hit · {squad.seasonWeeksHit}/4 season weeks
           </p>
         </div>
@@ -327,7 +383,7 @@ function WeeklyRecapHero({
       <button
         type="button"
         onClick={onRecap}
-        className="mt-2.5 text-xs font-bold"
+        className="mt-3 text-xs font-bold"
         style={{ color: "var(--lime)" }}
       >
         View full recap →
@@ -352,13 +408,13 @@ function InactiveBunchHero({
   ).length;
 
   return (
-    <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
+    <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)] p-5">
       <div className="flex items-start gap-3">
         <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
           style={{ background: "var(--peach-soft)" }}
         >
-          <Users className="h-4 w-4 text-[#17151f]" strokeWidth={2} />
+          <Users className="h-5 w-5 text-[#17151f]" strokeWidth={2} />
         </span>
         <div className="min-w-0">
           <p className="text-sm font-bold text-[var(--ink)]">
@@ -366,34 +422,34 @@ function InactiveBunchHero({
               ? `${inactive} teammate${inactive > 1 ? "s haven't" : " hasn't"} logged this week`
               : "Quiet week in the bunch"}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
             Your score only counts active members — your progress is protected.
           </p>
         </div>
       </div>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-4 flex gap-2">
         <button
           type="button"
           onClick={onLog}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-extrabold"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-sm font-extrabold"
           style={{ background: "var(--lime)", color: "#17151f" }}
         >
-          <Camera className="h-3 w-3" strokeWidth={2.5} />
+          <Camera className="h-3.5 w-3.5" strokeWidth={2.5} />
           Log a meal
         </button>
         <button
           type="button"
           onClick={onChat}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] py-1.5 text-xs font-bold text-[var(--ink-muted)]"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] py-2 text-sm font-bold text-[var(--ink-muted)]"
         >
-          <MessageCircle className="h-3 w-3" strokeWidth={2} />
+          <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} />
           Hype the bunch
         </button>
       </div>
       <button
         type="button"
         onClick={onLeaderboard}
-        className="mt-2 w-full text-center text-[11px] font-semibold text-[var(--ralli)]"
+        className="mt-3 w-full text-center text-xs font-semibold text-[var(--ralli)]"
       >
         See where you stand →
       </button>
@@ -431,26 +487,82 @@ function HeroCard({
   if (state === "weekly-recap")
     return <WeeklyRecapHero squad={squad} onRecap={onRecap} />;
   if (state === "inactive-bunch")
-    return <InactiveBunchHero squad={squad} onLog={onLog} onChat={onChat} onLeaderboard={onLeaderboard} />;
+    return (
+      <InactiveBunchHero
+        squad={squad}
+        onLog={onLog}
+        onChat={onChat}
+        onLeaderboard={onLeaderboard}
+      />
+    );
 
   return <DefaultHero you={you} onLog={onLog} />;
+}
+
+// ── Solo invitation card ───────────────────────────────────────────────────
+
+function SoloFeedCard({
+  sessionCode,
+  onLog,
+}: {
+  sessionCode: string;
+  onLog: () => void;
+}) {
+  return (
+    <div className="overflow-hidden rounded-[var(--radius-xl)] bg-[var(--card)]">
+      <div className="relative" style={{ height: 140 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={FOOD_SHOTS[3]}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{ filter: "brightness(0.35)" }}
+        />
+        <div className="relative p-5">
+          <p className="text-base font-extrabold text-white">Bring your crew.</p>
+          <p className="mt-1 text-xs text-white/65">
+            Food&apos;s better with friends. Invite them to your bunch.
+          </p>
+          <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur-sm">
+            <span className="text-[10px] font-semibold text-white/50">Join code</span>
+            <span className="font-mono text-sm font-bold tracking-widest text-white">
+              {sessionCode}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div className="flex border-t border-[var(--line)] px-5 py-3.5">
+        <button
+          type="button"
+          onClick={onLog}
+          className="text-xs font-bold text-[var(--lime)]"
+        >
+          Log your first meal →
+        </button>
+      </div>
+    </div>
+  );
 }
 
 // ── Main screen ────────────────────────────────────────────────────────────
 
 export function HomeScreen() {
   const {
-    squad, you, sessionStats,
-    leaderboardPosition, leaderboardTotal,
-    goTo, sendChat, loading,
+    squad,
+    you,
+    sessionCode,
+    sessionStats,
+    leaderboardPosition,
+    leaderboardTotal,
+    goTo,
+    sendChat,
+    loading,
   } = useBunch();
   const [chatDraft, setChatDraft] = useState("");
 
   if (!squad || !you) {
     return (
-      <div className="px-4 py-10 text-sm text-[var(--ink-muted)]">
-        Loading…
-      </div>
+      <div className="px-4 py-10 text-sm text-[var(--ink-muted)]">Loading…</div>
     );
   }
 
@@ -458,17 +570,24 @@ export function HomeScreen() {
   const people = squad.members.filter((m) => !m.isBot);
   const firstName = you.name.split(" ")[0];
   const proteinRemaining = Math.max(0, you.proteinTarget - you.personalProtein);
+  const proteinPct = Math.round(
+    Math.min(100, (you.personalProtein / Math.max(1, you.proteinTarget)) * 100),
+  );
   const timeLeft = timeLeftLabel(squad.competitionEndsAt);
+
   const showLeaderboard =
     sessionStats?.demoStarted &&
     leaderboardTotal !== null &&
     leaderboardTotal > 1 &&
     leaderboardPosition !== null;
 
+  // Social feed state
+  const isSolo = people.length <= 1;
   const mealPosts = [...squad.messages]
     .filter((m) => m.kind === "meal" && m.image)
     .slice(-8)
     .reverse();
+  const hasMealPosts = mealPosts.length > 0;
 
   const lastChatMsg = [...squad.messages]
     .filter((m) => m.kind !== "system")
@@ -483,13 +602,13 @@ export function HomeScreen() {
   };
 
   return (
-    <div className="animate-rise pb-6">
+    <div className="animate-rise pb-8">
 
-      {/* ── HEADER ─────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-4 pb-2 pt-4">
+      {/* ── HEADER ──────────────────────────────────────────────── */}
+      <div className="flex items-center justify-between px-4 pb-3 pt-5">
         <div>
           <p className="text-xs text-[var(--ink-faint)]">{todayLabel()}</p>
-          <h1 className="text-[1.3rem] font-extrabold leading-tight text-[var(--ink)]">
+          <h1 className="mt-0.5 text-[1.4rem] font-extrabold leading-tight text-[var(--ink)]">
             Hey, {firstName}! 👋
           </h1>
         </div>
@@ -498,8 +617,8 @@ export function HomeScreen() {
         </button>
       </div>
 
-      {/* ── CONTEXTUAL HERO ────────────────────────────────────── */}
-      <div className="px-4 pb-3">
+      {/* ── CONTEXTUAL HERO ─────────────────────────────────────── */}
+      <div className="px-4 pb-4">
         <HeroCard
           you={you}
           squad={squad}
@@ -511,95 +630,167 @@ export function HomeScreen() {
         />
       </div>
 
-      {/* ── NUTRITION STRIP ────────────────────────────────────── */}
-      <div className="px-4 pb-3">
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-[var(--ink-muted)]">Today&apos;s protein</p>
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-[var(--ink)]">
-              {you.personalProtein}
-              <span className="font-normal text-[var(--ink-faint)]">/{you.proteinTarget}g</span>
-            </span>
-            {you.goalDayComplete ? (
-              <span
-                className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-extrabold"
-                style={{ background: "var(--lime)", color: "#17151f" }}
-              >
-                <CheckCircle2 className="h-2.5 w-2.5" strokeWidth={2.5} />
-                Done
-              </span>
-            ) : (
-              <span className="text-[11px] font-semibold text-[var(--ink-muted)]">
-                {proteinRemaining}g to go
-              </span>
-            )}
+      {/* ── PROTEIN CARD ────────────────────────────────────────── */}
+      <div className="px-4 pb-4">
+        <div className="rounded-[var(--radius-xl)] bg-[var(--card)] p-4">
+          <div className="flex items-center gap-4">
+            {/* Circular ring */}
+            <div className="relative shrink-0">
+              <ProteinRing
+                value={you.personalProtein}
+                max={you.proteinTarget}
+                size={80}
+              />
+              <div className="absolute inset-0 flex items-center justify-center">
+                {you.goalDayComplete ? (
+                  <CheckCircle2
+                    className="h-5 w-5"
+                    style={{ color: "var(--lime)" }}
+                    strokeWidth={2.5}
+                  />
+                ) : (
+                  <span className="text-xs font-bold text-[var(--ink)]">
+                    {proteinPct}%
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Text */}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-[var(--ink-muted)]">Today&apos;s protein</p>
+              <p className="mt-1 text-3xl font-bold leading-none text-[var(--ink)]">
+                {you.personalProtein}
+                <span className="text-base font-normal text-[var(--ink-faint)]">g</span>
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                of {you.proteinTarget}g target
+              </p>
+              <div className="mt-2.5 flex items-center gap-3">
+                {you.goalDayComplete ? (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold"
+                    style={{ background: "var(--lime)", color: "#17151f" }}
+                  >
+                    <CheckCircle2 className="h-2.5 w-2.5" strokeWidth={2.5} />
+                    Goal hit!
+                  </span>
+                ) : (
+                  <span className="text-xs text-[var(--ink-muted)]">
+                    {proteinRemaining}g to go
+                  </span>
+                )}
+                {you.mealLogged && (
+                  <button
+                    type="button"
+                    onClick={() => goTo("chat")}
+                    className="text-xs font-semibold text-[var(--ralli)]"
+                  >
+                    View meals →
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
-        <ProgressBar
-          className="mt-1.5"
-          value={you.personalProtein}
-          max={Math.max(1, you.proteinTarget)}
-          tone="amber"
-        />
       </div>
 
-      {/* ── BUNCH CARD ─────────────────────────────────────────── */}
-      <div className="px-4 pb-3">
+      {/* ── BUNCH CARD ──────────────────────────────────────────── */}
+      <div className="px-4 pb-4">
         <button
           type="button"
           onClick={() => goTo("leaderboard")}
-          className="w-full rounded-[var(--radius-xl)] bg-[var(--card)] px-4 py-3 text-left"
+          className="w-full rounded-[var(--radius-xl)] bg-[var(--card)] p-4 text-left transition-transform active:scale-[0.99]"
         >
-          {/* Badge + squad name + global placement */}
-          <div className="flex items-center gap-3">
+          {/* Top row: badge + name + placement */}
+          <div className="flex items-start gap-3">
             <RankBadge
               tier={rank.tier}
               division={rank.isMaster ? undefined : rank.division}
-              imgWidth={46}
-              imgHeight={34}
+              imgWidth={56}
+              imgHeight={42}
             />
             <div className="min-w-0 flex-1">
-              <p className="text-base font-bold leading-tight text-[var(--ink)]">{squad.name}</p>
+              <p className="text-base font-bold leading-snug text-[var(--ink)]">
+                {squad.name}
+              </p>
               <p className="text-xs text-[var(--ink-muted)]">{rank.label}</p>
             </div>
             {showLeaderboard && (
               <div className="shrink-0 text-right">
-                <p className="text-xl font-extrabold leading-none" style={{ color: "var(--lime)" }}>
+                <p
+                  className="text-2xl font-extrabold leading-none"
+                  style={{ color: "var(--lime)" }}
+                >
                   #{leaderboardPosition}
                 </p>
-                <p className="text-[10px] text-[var(--ink-muted)]">of {leaderboardTotal}</p>
+                <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
+                  of {leaderboardTotal}
+                </p>
               </div>
             )}
           </div>
 
-          {/* Score label + value */}
-          <div className="mt-2.5 flex items-center justify-between">
-            <p className="text-[11px] text-[var(--ink-muted)]">Bunch score</p>
-            <p className="text-[11px] text-[var(--ink-muted)]">
-              <span className="font-bold text-[var(--ink)]">{squad.competitiveScore}</span>
-              /100{timeLeft ? ` · ${timeLeft}` : ""}
-            </p>
+          {/* Score row */}
+          <div className="mt-4 flex items-end justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-faint)]">
+                Bunch score
+              </p>
+              <p className="mt-0.5 text-3xl font-extrabold leading-none text-[var(--ink)]">
+                {squad.competitiveScore}
+                <span className="text-base font-normal text-[var(--ink-faint)]">
+                  /100
+                </span>
+              </p>
+            </div>
+            {timeLeft && (
+              <p className="pb-1 text-xs text-[var(--ink-muted)]">{timeLeft}</p>
+            )}
           </div>
-          <ProgressBar className="mt-1.5" value={squad.competitiveScore} max={100} tone="purple" />
+          <ProgressBar
+            className="mt-2"
+            value={squad.competitiveScore}
+            max={100}
+            tone="purple"
+          />
 
-          {/* Member avatars */}
-          <div className="mt-2 flex -space-x-1.5">
-            {people.slice(0, 5).map((m) => (
-              <div
-                key={m.id}
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white ring-[1.5px] ring-[var(--card)]"
-                style={{ backgroundColor: m.color }}
-              >
-                {m.short}
+          {/* Bottom row: avatars + standings CTA */}
+          <div className="mt-3 flex items-center justify-between border-t border-[var(--line)] pt-3">
+            {/* Avatars */}
+            {people.length <= 1 ? (
+              <div className="flex items-center gap-2">
+                <Avatar short={you.short} color={you.color} size="sm" />
+                <span className="text-xs text-[var(--ink-faint)]">Just you so far</span>
               </div>
-            ))}
+            ) : (
+              <div className="flex -space-x-2">
+                {people.slice(0, 5).map((m) => (
+                  <div
+                    key={m.id}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[9px] font-bold text-white ring-2 ring-[var(--card)]"
+                    style={{ backgroundColor: m.color }}
+                  >
+                    {m.short}
+                  </div>
+                ))}
+                {people.length > 5 && (
+                  <div className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--surface)] text-[9px] font-bold text-[var(--ink-muted)] ring-2 ring-[var(--card)]">
+                    +{people.length - 5}
+                  </div>
+                )}
+              </div>
+            )}
+            <span className="text-xs font-semibold text-[var(--ralli)]">
+              View standings →
+            </span>
           </div>
         </button>
       </div>
 
-      {/* ── SOCIAL FEED ────────────────────────────────────────── */}
+      {/* ── SOCIAL FEED ─────────────────────────────────────────── */}
       <div className="px-4 pb-4">
-        <div className="mb-2.5 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between">
           <p className="text-sm font-semibold text-[var(--ink)]">
             What everyone&apos;s eating
           </p>
@@ -614,42 +805,37 @@ export function HomeScreen() {
           )}
         </div>
 
-        {mealPosts.length === 0 ? (
-          <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--line)] px-4 py-6 text-center">
-            <div className="mb-3 flex justify-center gap-2">
-              {[0, 1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="h-8 w-8 rounded-full border border-dashed border-[var(--line)] bg-[var(--surface)]"
-                />
-              ))}
-            </div>
+        {/* State 1: solo user, no photos */}
+        {isSolo && !hasMealPosts ? (
+          <SoloFeedCard sessionCode={sessionCode} onLog={() => goTo("log")} />
+        ) : !hasMealPosts ? (
+          /* State 2: multi-member, no shared photos */
+          <div className="rounded-[var(--radius-xl)] border border-dashed border-[var(--line)] px-5 py-8 text-center">
             <p className="text-sm font-semibold text-[var(--ink-muted)]">
-              Your table is empty.
+              {you.mealLogged
+                ? "Be the first to share a plate."
+                : "Nothing on the table yet."}
             </p>
-            <p className="mt-1 text-xs text-[var(--ink-faint)]">
-              Log a meal to start — your bunch will follow.
+            <p className="mt-1.5 text-xs text-[var(--ink-faint)]">
+              {you.mealLogged
+                ? "Your meal is logged — tap share to show your bunch."
+                : "Log a meal and show your bunch what you're eating."}
             </p>
-            <div className="mt-4 flex justify-center gap-2">
+            {!you.mealLogged && (
               <button
                 type="button"
                 onClick={() => goTo("log")}
-                className="rounded-full px-4 py-1.5 text-xs font-extrabold"
+                className="mt-5 inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-extrabold"
                 style={{ background: "var(--lime)", color: "#17151f" }}
               >
+                <Camera className="h-3 w-3" strokeWidth={2.5} />
                 Log first meal
               </button>
-              <button
-                type="button"
-                onClick={() => goTo("chat")}
-                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-1.5 text-xs font-bold text-[var(--ink-muted)]"
-              >
-                Open chat →
-              </button>
-            </div>
+            )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2.5">
+          /* State 3: has shared photos — photo-first grid */
+          <div className="grid grid-cols-2 gap-3">
             {mealPosts.map((msg) => (
               <div
                 key={msg.id}
@@ -664,23 +850,29 @@ export function HomeScreen() {
                   />
                   <button
                     type="button"
-                    className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm"
+                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 backdrop-blur-sm"
                     aria-label="Like"
                   >
-                    <Heart className="h-3 w-3 text-white" strokeWidth={2} />
+                    <Heart className="h-3.5 w-3.5 text-white" strokeWidth={2} />
                   </button>
                   <div
-                    className="absolute bottom-2 left-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-[8px] font-bold text-white ring-[1.5px] ring-white/40"
+                    className="absolute bottom-2 left-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-[9px] font-bold text-white ring-[1.5px] ring-white/40"
                     style={{ backgroundColor: msg.authorColor }}
                   >
                     {msg.authorShort}
                   </div>
+                  {msg.verificationState === "flagged" && (
+                    <div className="absolute left-2 top-2 flex items-center gap-0.5 rounded-full bg-amber-400/90 px-1.5 py-0.5">
+                      <AlertTriangle className="h-2.5 w-2.5 text-[#17151f]" strokeWidth={2.5} />
+                      <span className="text-[8px] font-extrabold text-[#17151f]">Review</span>
+                    </div>
+                  )}
                 </div>
-                <div className="px-2.5 pb-2 pt-1.5">
-                  <p className="truncate text-[11px] font-semibold text-[var(--ink)]">
+                <div className="px-3 pb-3 pt-2">
+                  <p className="truncate text-xs font-semibold text-[var(--ink)]">
                     {msg.mealTitle || "Meal"}
                   </p>
-                  <p className="text-[10px] text-[var(--ink-muted)]">
+                  <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
                     {msg.authorId === you.id ? "You" : msg.authorName}
                     {typeof msg.protein === "number" ? ` · +${msg.protein}g` : ""}
                   </p>
@@ -691,11 +883,14 @@ export function HomeScreen() {
         )}
       </div>
 
-      {/* ── BUNCH CHAT ─────────────────────────────────────────── */}
+      {/* ── BUNCH CHAT ──────────────────────────────────────────── */}
       <div className="px-4">
-        <div className="mb-2 flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <MessageCircle className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={2} />
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <MessageCircle
+              className="h-4 w-4 text-[var(--ink-muted)]"
+              strokeWidth={2}
+            />
             <p className="text-sm font-semibold text-[var(--ink)]">Bunch chat</p>
           </div>
           <button
@@ -711,19 +906,19 @@ export function HomeScreen() {
           <button
             type="button"
             onClick={() => goTo("chat")}
-            className="mb-2 flex w-full items-start gap-2 text-left"
+            className="mb-3 flex w-full items-start gap-2.5 text-left"
           >
             <div
-              className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
+              className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
               style={{ backgroundColor: lastChatMsg.authorColor }}
             >
               {lastChatMsg.authorShort}
             </div>
-            <div className="min-w-0 flex-1 rounded-[var(--radius-sm)] bg-[var(--surface)] px-2.5 py-1.5">
-              <p className="text-[11px] font-semibold text-[var(--ink-muted)]">
+            <div className="min-w-0 flex-1 rounded-[var(--radius-md)] bg-[var(--surface)] px-3 py-2">
+              <p className="text-xs font-semibold text-[var(--ink-muted)]">
                 {lastChatMsg.authorId === you.id ? "You" : lastChatMsg.authorName}
               </p>
-              <p className="line-clamp-1 text-xs text-[var(--ink-muted)]">
+              <p className="line-clamp-1 mt-0.5 text-xs text-[var(--ink-muted)]">
                 {lastChatMsg.kind === "meal"
                   ? `${lastChatMsg.mealTitle || "Meal"}${
                       typeof lastChatMsg.protein === "number"
@@ -738,10 +933,15 @@ export function HomeScreen() {
           <button
             type="button"
             onClick={() => goTo("chat")}
-            className="mb-2 flex w-full items-center gap-2 rounded-[var(--radius-sm)] border border-dashed border-[var(--line)] px-3 py-2 text-left"
+            className="mb-3 flex w-full items-center gap-3 rounded-[var(--radius-md)] border border-dashed border-[var(--line)] px-4 py-3 text-left"
           >
-            <MessageCircle className="h-4 w-4 shrink-0 text-[var(--ink-faint)]" strokeWidth={1.5} />
-            <p className="text-xs text-[var(--ink-faint)]">Be the first to say something…</p>
+            <MessageCircle
+              className="h-4 w-4 shrink-0 text-[var(--ink-faint)]"
+              strokeWidth={1.5}
+            />
+            <p className="text-sm text-[var(--ink-faint)]">
+              Be the first to say something…
+            </p>
           </button>
         )}
 
@@ -757,7 +957,7 @@ export function HomeScreen() {
             }}
             placeholder="Message the bunch…"
             maxLength={280}
-            className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)] focus:border-[var(--ralli)]"
+            className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)] focus:border-[var(--ralli)]"
           />
           <Button
             size="sm"
