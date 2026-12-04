@@ -21,6 +21,15 @@ import {
   type TitleId,
 } from "./types";
 
+export type MealSaveResult = {
+  you: Member;
+  squad: SquadView;
+  leaderboardPosition: number | null;
+  leaderboardTotal: number | null;
+  wasFlagged: boolean;
+  flagReason: string | null;
+};
+
 export type Screen =
   | "join"
   | "waiting"
@@ -63,7 +72,7 @@ type BunchState = {
     carbs?: number;
     fat?: number;
     calories?: number;
-  }) => Promise<boolean>;
+  }) => Promise<MealSaveResult | null>;
   shareExistingIdea: () => Promise<void>;
   sendChat: (text: string) => Promise<void>;
   startNextWeek: () => Promise<void>;
@@ -248,8 +257,8 @@ export function BunchProvider({ children }: { children: ReactNode }) {
       carbs?: number;
       fat?: number;
       calories?: number;
-    }): Promise<boolean> => {
-      if (!memberId) return false;
+    }): Promise<MealSaveResult | null> => {
+      if (!memberId) return null;
       setLoading(true);
       try {
         const res = await fetch("/api/meal", {
@@ -267,12 +276,24 @@ export function BunchProvider({ children }: { children: ReactNode }) {
             calories: opts.calories,
           }),
         });
-        const data = await parseJson(res);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const data = await parseJson(res) as any;
         applyState(data);
-        return true;
+        const latestMeal = [...(data.squad?.messages ?? [])]
+          .filter((m: { kind: string; authorId: string }) => m.kind === "meal" && m.authorId === memberId)
+          .at(-1) as { verificationState?: string; flagReason?: string } | undefined;
+        const wasFlagged = latestMeal?.verificationState === "flagged";
+        return {
+          you: data.you as Member,
+          squad: data.squad as SquadView,
+          leaderboardPosition: data.leaderboardPosition ?? null,
+          leaderboardTotal: data.leaderboardTotal ?? null,
+          wasFlagged,
+          flagReason: wasFlagged ? (latestMeal?.flagReason ?? null) : null,
+        };
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not save meal");
-        return false;
+        return null;
       } finally {
         setLoading(false);
       }

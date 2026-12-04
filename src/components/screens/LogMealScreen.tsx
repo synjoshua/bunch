@@ -1,10 +1,11 @@
 "use client";
 
+import { type BeforeSnapshot, MealFlagged, type MealInfo, MealResults } from "@/components/MealResults";
 import { ArrowIcon, Button, ScreenHeader, SectionCard } from "@/components/ui";
-import { useBunch } from "@/lib/bunch-context";
+import { type MealSaveResult, useBunch } from "@/lib/bunch-context";
 import { fileToMealDataUrl } from "@/lib/image";
 import { ImagePlus, Loader2, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 type Macros = {
   name: string;
@@ -17,8 +18,14 @@ type Macros = {
   note: string;
 };
 
+type ResultState = {
+  snap: BeforeSnapshot;
+  result: MealSaveResult;
+  meal: MealInfo;
+};
+
 export function LogMealScreen() {
-  const { goTo, saveMeal, you, loading } = useBunch();
+  const { goTo, saveMeal, you, squad, leaderboardPosition, leaderboardTotal, loading } = useBunch();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState("");
   const [caption, setCaption] = useState("");
@@ -34,21 +41,13 @@ export function LogMealScreen() {
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [aiSource, setAiSource] = useState<"ai" | "demo" | null>(null);
   const [aiEstimate, setAiEstimate] = useState<number | null>(null);
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    if (!saved) return;
-    const t = setTimeout(() => goTo("home"), 1500);
-    return () => clearTimeout(t);
-  }, [saved, goTo]);
+  const [resultState, setResultState] = useState<ResultState | null>(null);
 
   if (!you) return null;
 
   const projected = you.personalProtein + protein;
-  const willComplete =
-    !you.goalDayComplete && projected >= you.proteinTarget;
+  const willComplete = !you.goalDayComplete && projected >= you.proteinTarget;
   const shareLocked = you.sharedQuestToday;
-  // Flag when protein is 60%+ above AI estimate (plausibility check)
   const plausibilityWarning =
     aiSource === "ai" && aiEstimate !== null && protein > aiEstimate * 1.6;
 
@@ -98,7 +97,17 @@ export function LogMealScreen() {
   };
 
   const handleSave = async () => {
-    const ok = await saveMeal({
+    const snap: BeforeSnapshot = {
+      protein: you.personalProtein,
+      proteinTarget: you.proteinTarget,
+      goalDayComplete: you.goalDayComplete,
+      unlockedTitles: you.unlockedTitles ?? [],
+      xp: squad?.myXp ?? 0,
+      competitiveScore: squad?.competitiveScore ?? 0,
+      leaderboardPosition,
+      leaderboardTotal,
+    };
+    const result = await saveMeal({
       shareToQuest: share && !shareLocked,
       protein,
       name,
@@ -107,32 +116,39 @@ export function LogMealScreen() {
       fat,
       calories,
     });
-    if (ok) setSaved(true);
+    if (!result) return;
+    const meal: MealInfo = {
+      name,
+      protein,
+      carbs,
+      fat,
+      calories,
+      photoUrl,
+      shared: share && !shareLocked,
+      aiEstimate,
+    };
+    setResultState({ snap, result, meal });
   };
 
-  if (saved) {
+  if (resultState) {
+    if (resultState.result.wasFlagged) {
+      return (
+        <MealFlagged
+          snap={resultState.snap}
+          result={resultState.result}
+          meal={resultState.meal}
+          onContinue={() => goTo("home")}
+          onReviewForm={() => setResultState(null)}
+        />
+      );
+    }
     return (
-      <div className="flex flex-col items-center justify-center gap-4 px-5 py-20 animate-rise">
-        <div
-          className="flex h-16 w-16 items-center justify-center rounded-full"
-          style={{ background: "var(--lime)" }}
-        >
-          <span className="text-2xl font-bold" style={{ color: "#17151f" }}>✓</span>
-        </div>
-        <div className="text-center">
-          <p className="font-display text-2xl text-[var(--ink)]">Logged!</p>
-          <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
-            {share && !shareLocked ? "Your plate is in the bunch feed." : "Saved to your log."}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => goTo("home")}
-          className="mt-2 text-sm font-bold text-[var(--lime)]"
-        >
-          Back to home <ArrowIcon />
-        </button>
-      </div>
+      <MealResults
+        snap={resultState.snap}
+        result={resultState.result}
+        meal={resultState.meal}
+        onContinue={() => goTo("home")}
+      />
     );
   }
 
